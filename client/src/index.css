@@ -924,3 +924,12 @@ dialog .school-overview dl > div {
     padding-block: 10px;
   }
 }
+.board .more-lessons {
+  color: var(--accent);
+  text-align: center;
+  border-color: transparent;
+  background: transparent;
+}
+.board .more-lessons:hover {
+  background: var(--white);
+}
