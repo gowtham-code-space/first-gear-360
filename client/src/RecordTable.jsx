@@ -47,17 +47,19 @@ export function expand(d, k, x) {
   return x;
 }
 export function Badge({ value }) {
-  const color = /Failed|Cancelled|Overdue|Breakdown|Expired|Absent/.test(value)
+  const color = /Failed|Cancelled|Overdue|Breakdown|Expired|Absent|Rejected|No Show/.test(value)
     ? 'error'
-    : /Paid|Completed|Active|Available|Passed/.test(value) &&
+    : /Paid|Completed|Active|Available|Passed|Verified|Enrolled|Confirmed/.test(value) &&
         value !== 'Partially Paid'
       ? 'success'
-      : /Pending|Scheduled|Unpaid|Maintenance|Partial/.test(value)
+      : /Pending|Scheduled|Unpaid|Maintenance|Partial|rescheduling/.test(value)
         ? 'warning'
-        : 'primary';
+        : /Inactive|Draft|Not Interested|^Read$/.test(value)
+          ? 'muted-foreground'
+          : 'teal';
   return (
-    <span className="badge" style={{ color: 'var(--color-' + color + ')' }}>
-      {color === 'error' ? '!' : '●'} {value}
+    <span className="badge" style={{ '--tone': 'var(--color-' + color + ')' }}>
+      {value}
     </span>
   );
 }

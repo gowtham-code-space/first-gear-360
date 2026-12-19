@@ -90,14 +90,16 @@ export function Records({ d, k, show, edit, can, role }) {
               rows.filter((x) => x.date === date).map((x) => x[group]),
             ),
           ];
+  const today = day();
   const offset = page * 12 >= rows.length ? 0 : page * 12;
   return (
     <>
-      <div className="tools">
+      <div className="tools views" role="group" aria-label="Record view">
         {views.length > 1 &&
           views.map((v) => (
             <button
               key={v}
+              aria-pressed={v === view}
               className={v === view ? 'selected' : ''}
               onClick={() => switchTo(v)}
             >
@@ -120,6 +122,8 @@ export function Records({ d, k, show, edit, can, role }) {
           .map((f) => (
             <select
               aria-label={label(f)}
+              value={filters[f] || ''}
+              className={filters[f] ? 'selected' : ''}
               key={f}
               onChange={(e) => {
                 set({ ...filters, [f]: e.target.value });
@@ -132,6 +136,18 @@ export function Records({ d, k, show, edit, can, role }) {
               ))}
             </select>
           ))}
+        {(query || Object.values(filters).some(Boolean) || range !== 'All dates') && (
+          <button
+            onClick={() => {
+              q('');
+              set({});
+              choose('All dates');
+              p(0);
+            }}
+          >
+            Clear filters
+          </button>
+        )}
         {view === 'Table' ? (
           <>
             {fields[k].includes('date') && (
@@ -146,6 +162,7 @@ export function Records({ d, k, show, edit, can, role }) {
           view !== 'Pipeline' && (
             <>
               <button
+                aria-label="Previous period"
                 onClick={() => move(day(view === 'Month' ? -1 : -size, start))}
               >
                 ←
@@ -156,7 +173,7 @@ export function Records({ d, k, show, edit, can, role }) {
                 value={date}
                 onChange={(e) => e.target.value && move(e.target.value)}
               />
-              <button onClick={() => move(day(size, start))}>→</button>
+              <button aria-label="Next period" onClick={() => move(day(size, start))}>→</button>
               <button onClick={() => move(day())}>Today</button>
             </>
           )
@@ -206,52 +223,59 @@ export function Records({ d, k, show, edit, can, role }) {
         </>
       ) : (
         <div className={'board ' + (view === 'Month' ? 'month' : '')}>
-          {buckets.map((b) => (
-            <section key={b}>
-              <h3>
-                {group === 'date'
-                  ? new Date(b).toLocaleDateString('en-IN', {
-                      weekday: 'short',
-                      day: 'numeric',
-                      month: 'short',
-                    })
-                  : b}
-              </h3>
-              {rows
-                .filter(
-                  (x) =>
-                    x[group] === b &&
-                    (group === 'date' || group === 'status' || x.date === date),
-                )
-                .sort((a, b) => a.time?.localeCompare(b.time))
-                .map((x) => (
-                  <button
-                    key={x.id}
-                    onClick={() =>
-                      show(
-                        k,
-                        d[k].find((y) => y.id === x.id),
-                      )
-                    }
-                  >
-                    <strong>
-                      {x.time} {x.name || x.learner}
-                    </strong>
-                    <small>
-                      {x.instructor || x.course} · {x.vehicle || x.phone}
-                    </small>
-                    <Badge value={x.status} />
-                  </button>
-                ))}
-              {group === 'date' && can(k) && role !== 'Instructor' && (
-                <button onClick={() => edit(k, { date: b })}>+ Book</button>
-              )}
-            </section>
-          ))}
+          {buckets.map((b) => {
+            const items = rows.filter(
+              (x) => x[group] === b &&
+                (group === 'date' || group === 'status' || x.date === date),
+            );
+            return (
+              <section
+                key={b}
+                aria-current={group === 'date' && b === today ? 'date' : undefined}
+              >
+                <h3>
+                  {group === 'date'
+                    ? new Date(b).toLocaleDateString('en-IN', {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                      })
+                    : b}
+                  <small>{items.length}</small>
+                </h3>
+                {!items.length && <small>No records</small>}
+                {items
+                  .sort((a, b) => a.time?.localeCompare(b.time))
+                  .map((x) => (
+                    <button
+                      key={x.id}
+                      onClick={() =>
+                        show(
+                          k,
+                          d[k].find((y) => y.id === x.id),
+                        )
+                      }
+                    >
+                      <strong>
+                        {x.time && <time>{x.time}{x.end && ' – ' + x.end}</time>}
+                        {x.name || x.learner}
+                      </strong>
+                      <small>
+                        {x.instructor || x.course} · {x.vehicle || x.phone}
+                      </small>
+                      <Badge value={x.status} />
+                    </button>
+                  ))}
+                {group === 'date' && can(k) && role !== 'Instructor' && (
+                  <button onClick={() => edit(k, { date: b })}>+ Book</button>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
       {(!rows.length || (!buckets.length && view !== 'Table')) && (
-        <article>No matching records. Try a different date or filter.</article>
+        <article role="status">No matching records. Try a different date or filter.</article>
       )}
     </>
   );

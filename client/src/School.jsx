@@ -1,5 +1,5 @@
 import { reminders } from './reminders';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import gauge from '@iconify-icons/lucide/layout-dashboard';
@@ -106,6 +106,8 @@ function scope(data, role) {
   return d;
 }
 export default function School() {
+  const menuButton = useRef(null);
+  const sidebar = useRef(null);
   const { module = 'Dashboard' } = useParams(),
     nav = useNavigate(),
     auth = useAuth();
@@ -148,6 +150,15 @@ export default function School() {
         (role === 'Instructor' &&
           ['Lessons', 'Progress', 'Maintenance'].includes(k)) ||
         (role === 'Learner' && ['Lessons', 'Feedback'].includes(k)));
+  useEffect(() => {
+    if (mobile) sidebar.current.querySelector('button').focus();
+  }, [mobile]);
+
+  function dismissMenu() {
+    toggle(false);
+    menuButton.current.focus();
+  }
+
   const go = (k) => {
     open(null);
     toggle(false);
@@ -197,6 +208,7 @@ export default function School() {
   const link = (k) => (
     <button
       key={k}
+      aria-current={module === k ? 'page' : undefined}
       className={module === k ? 'selected' : ''}
       onClick={() => go(k)}
     >
@@ -276,6 +288,7 @@ export default function School() {
           {tabs.map((t) => (
             <button
               key={t}
+              aria-pressed={tab === t}
               className={tab === t ? 'selected' : ''}
               onClick={() => show(k, r, t)}
             >
@@ -560,10 +573,11 @@ export default function School() {
           ))
         ) : tab === 'Documents' ? (
           Object.entries(r.files || {}).map(([f, v]) => (
-            <article key={f}>
+            <article className="document" key={f}>
+              <Icon icon={file} />
               {f}
               {v.startsWith('data:image') ? (
-                <img src={v} />
+                <img alt={f} src={v} />
               ) : v.startsWith('data:application/pdf') ? (
                 <iframe title={f} src={v} />
               ) : (
@@ -591,7 +605,18 @@ export default function School() {
   }
   return (
     <>
-      <aside className={mobile ? 'visible' : ''}>
+      {mobile && (
+        <button className="scrim" aria-label="Dismiss menu" onClick={dismissMenu} />
+      )}
+      <aside
+        ref={sidebar}
+        id="modules"
+        aria-label="Modules"
+        className={mobile ? 'visible' : ''}
+        onKeyDown={(e) => {
+          if (mobile && e.key === 'Escape') dismissMenu();
+        }}
+      >
         <h2>
           <Icon icon={car} width={26} />
           FirstGear 360
@@ -607,16 +632,23 @@ export default function School() {
             ),
         )}
       </aside>
-      <div className="workspace">
+      <div className="workspace" onKeyDown={(e) => {
+        if (e.key === 'Escape') toggle(false);
+      }}>
         <header>
           <button
+            ref={menuButton}
             className="hamburger"
             aria-label="Menu"
+            aria-expanded={mobile}
+            aria-controls="modules"
             onClick={() => toggle(!mobile)}
           >
             <Icon icon={menu} />
           </button>
-          <div className="search">
+          <div className="search" onKeyDown={(e) => {
+            if (e.key === 'Escape') q('');
+          }}>
             <Icon icon={search} />
             <input
               placeholder="Search records…"
@@ -649,11 +681,13 @@ export default function School() {
                         </button>
                       )),
                   )}
+                <p role="status">No matching records</p>
                 <button onClick={() => q('')}>Close search</button>
               </article>
             )}
           </div>
           <button
+            title="Notifications"
             aria-label="Notifications"
             onClick={() => go('Notifications')}
           >
@@ -677,6 +711,7 @@ export default function School() {
           </select>
           <button
             className="selected"
+            title="Profile"
             aria-label="Profile"
             onClick={() => open({ profile: true })}
           >
@@ -686,6 +721,9 @@ export default function School() {
         <main key={role + module}>
           <small>
             {data.Settings[0].name} / Pune / {role}
+            {Object.entries(groups).map(([group, links]) =>
+              links.includes(module) ? ' / ' + group : null,
+            )}
           </small>
           <div className="row">
             <h1>{titles[module] || module}</h1>
@@ -730,7 +768,7 @@ export default function School() {
           </div>
           {(!Object.hasOwn(fields, module) && module !== 'Reports') ||
           !permit(module) ? (
-            <p>Access denied for this role</p>
+            <p role="alert">Access denied for this role</p>
           ) : (
             <>
               {['Reports', 'Dashboard'].includes(module) && (
