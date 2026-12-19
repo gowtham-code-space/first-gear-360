@@ -155,3 +155,11 @@ test('leave, vehicle type and instructor preference', () => {
     /woman/,
   );
 });
+test('incomplete or malformed licence dates do not break the list', () => {
+  assert.deepEqual(validity({ issued: '' }), {});
+  for (const issued of ['invalid', '2026-02-30']) {
+    const result = validity({ issued });
+    assert.equal(result.warning, 'Invalid issue date');
+    assert.equal(result.eligible, undefined);
+  }
+});

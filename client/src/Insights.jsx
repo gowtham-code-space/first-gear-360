@@ -1,3 +1,4 @@
+import { RecordTable, expand, summaryColumns } from './RecordTable';
 import { useState } from 'react';
 import { money, day, list, sum, active, find } from './model';
 import { bill, course, hours, validity, credits } from './operations';
@@ -72,16 +73,62 @@ export function Monthly({ rows, title }) {
   }
   return <Bars title={title} values={values} currency />;
 }
+export function LessonCredits({ values }) {
+  const { purchased, extra, completed, late, reserved, remaining, available } =
+    values;
+  return (
+    <Overview
+      title="Lesson credits"
+      groups={{
+        'Lesson package': {
+          'Purchased lessons': purchased,
+          'Extra lessons': extra,
+        },
+        'Credits used': {
+          'Completed lessons': completed,
+          'Late cancellations': late,
+        },
+        'Lesson balance': {
+          'Remaining lessons': remaining,
+          'Reserved lessons': reserved,
+        },
+        'Booking availability': {
+          'Available to book': available,
+          'Total purchased': purchased + extra,
+        },
+      }}
+    />
+  );
+}
 export function Stats({ values }) {
   return (
-    <div className="stats">
-      {Object.entries(values).map(([k, v]) => (
-        <div key={k}>
-          <small>{k}</small>
-          <b>{v}</b>
+    <div className="metric-strip">
+      {Object.entries(values).map(([name, value]) => (
+        <div key={name}>
+          <strong>{name}</strong>
+          <span>{value}</span>
         </div>
       ))}
     </div>
+  );
+}
+function Overview({ groups, title = 'School overview' }) {
+  return (
+    <section className="school-overview" aria-label={title}>
+      {Object.entries(groups).map(([title, metrics]) => (
+        <div key={title}>
+          <h2>{title}</h2>
+          <dl>
+            {Object.entries(metrics).map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </section>
   );
 }
 export function Insights({ d, role, show, go, reports }) {
@@ -119,25 +166,31 @@ export function Insights({ d, role, show, go, reports }) {
         <button onClick={() => go(k)}>View all →</button>
       </div>
       {!rows.length && <p>Nothing scheduled</p>}
-      {rows.slice(0, 5).map((x) => (
-        <button className="entry" key={x.id} onClick={() => show(k, x)}>
-          <strong>{x.time || x.date || x.service}</strong>
-          <span>{x.learner || x.name}</span>
-          <small>{x.vehicle || x.course || x.status}</small>
-        </button>
-      ))}
+      {rows.length > 0 && (
+        <RecordTable
+          title={title}
+          columns={summaryColumns(k, title)}
+          rows={rows.slice(0, 5).map((x) => expand(d, k, x))}
+          onOpen={(x) =>
+            show(
+              k,
+              rows.find((y) => y.id === x.id),
+            )
+          }
+        />
+      )}
     </article>
   );
   if (!['Owner', 'Accountant'].includes(role))
     return (
       <>
         {['Parent', 'Learner'].includes(role) ? (
-          <Stats values={credits(d, 'Anaya Patil')} />
+          <LessonCredits values={credits(d, 'Anaya Patil')} />
         ) : role === 'Instructor' ? (
           <Stats
             values={{
               'Teaching hours': hours(d, 'Meera Joshi'),
-              Today: today.length,
+              'Lessons today': today.length,
             }}
           />
         ) : null}
@@ -177,22 +230,27 @@ export function Insights({ d, role, show, go, reports }) {
           From {from || 'first record'} to {to === '9999' ? 'latest' : to}
         </small>
       </div>
-      <Stats
-        values={{
-          'Active learners': d.Learners.filter((x) => x.status === 'Active')
-            .length,
-          'New enquiries': leads.length,
-          'Lessons today': today.length,
-          'Completed lessons': lessons.filter((x) => x.status === 'Completed')
-            .length,
-          'Available vehicles': d.Vehicles.filter(
-            (x) => x.status === 'Available',
-          ).length,
-          'Available instructors': d.Instructors.filter(
-            (x) => x.status === 'Available' && x.leave !== day(),
-          ).length,
-          Revenue: money(sum(payments, (x) => x.amount)),
-          Outstanding: money(sum(invoices, balance)),
+      <Overview
+        groups={{
+          Admissions: {
+            'Active learners': d.Learners.filter((x) => x.status === 'Active')
+              .length,
+            'New enquiries': leads.length,
+          },
+          Lessons: {
+            'Scheduled today': today.length,
+            Completed: lessons.filter((x) => x.status === 'Completed').length,
+          },
+          Availability: {
+            Vehicles: d.Vehicles.filter((x) => x.status === 'Available').length,
+            Instructors: d.Instructors.filter(
+              (x) => x.status === 'Available' && x.leave !== day(),
+            ).length,
+          },
+          Finance: {
+            Revenue: money(sum(payments, (x) => x.amount)),
+            Outstanding: money(sum(invoices, balance)),
+          },
         }}
       />
       <div className="pair">

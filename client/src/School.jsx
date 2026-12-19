@@ -28,8 +28,16 @@ import {
 } from './model';
 import { save, credits, bill, minutes, course } from './operations';
 import { Editor, Quiz, Modal, label } from './Editor';
-import { Insights, Stats, Bars } from './Insights';
-import { Records, expand, display, Badge } from './Records';
+import { Insights, Stats, Bars, LessonCredits } from './Insights';
+import { Records } from './Records';
+import {
+  RecordTable,
+  expand,
+  display,
+  Badge,
+  columnsFor,
+  heading,
+} from './RecordTable';
 const key = 'firstgear-demo-v1',
   learner = 'Anaya Patil',
   teacher = 'Meera Joshi';
@@ -288,7 +296,7 @@ export default function School() {
                   'No licence application'}
               </p>
             )}
-            {k === 'Learners' && <Stats values={credits(data, name)} />}
+            {k === 'Learners' && <LessonCredits values={credits(data, name)} />}
             {k === 'Progress' && (
               <Bars
                 title="Instructor assessment · out of 5"
@@ -322,7 +330,7 @@ export default function School() {
                 .filter(([f]) => !hidden.includes(f))
                 .map(([f, v]) => (
                   <div key={f}>
-                    <dt>{label(f)}</dt>
+                    <dt>{heading(k, f)}</dt>
                     <dd>
                       {f === 'status' ? <Badge value={v} /> : display(f, v)}
                     </dd>
@@ -564,12 +572,17 @@ export default function School() {
             </article>
           ))
         ) : rows?.length ? (
-          rows.map((y) => (
-            <button className="entry" key={y.id} onClick={() => show(tab, y)}>
-              {y.id} · {y.date} ·{' '}
-              {y.name || y.feedback || y.amount || y.vehicle} · {y.status}
-            </button>
-          ))
+          <RecordTable
+            title={tab}
+            columns={columnsFor(tab)}
+            rows={rows.map((y) => expand(d, tab, y))}
+            onOpen={(x) =>
+              show(
+                tab,
+                rows.find((y) => y.id === x.id),
+              )
+            }
+          />
         ) : (
           <p>No records yet</p>
         )}
@@ -744,11 +757,13 @@ export default function School() {
                       Breakdowns: d.Vehicles.filter(
                         (x) => x.status === 'Breakdown',
                       ).length,
-                      Repairs: d.Maintenance.filter(active).length,
-                      'Service due soon': d.Vehicles.filter(
+                      'Open repairs': d.Maintenance.filter(active).length,
+                      'Service due within 7 days': d.Vehicles.filter(
                         (x) => x.service <= day(7),
                       ).length,
-                      Costs: money(sum(d.Maintenance, (x) => x.cost)),
+                      'Maintenance costs': money(
+                        sum(d.Maintenance, (x) => x.cost),
+                      ),
                     }}
                   />
                   <button
@@ -769,15 +784,26 @@ export default function School() {
                 </>
               )}
               {module === 'Progress' && (
-                <div className="pair">
+                <div className="assessment-list">
                   {d.Progress.slice(0, 4).map((x) => (
                     <article key={x.id}>
-                      <h2>
-                        {x.learner} · {x.date}
-                      </h2>
-                      <p>{x.feedback}</p>
-                      <strong>Next · {x.focus}</strong>
-                      <p>{x.readiness} · Instructor review only</p>
+                      <div className="assessment-title">
+                        <h2>{x.learner}</h2>
+                        <time dateTime={x.date}>{display('date', x.date)}</time>
+                      </div>
+                      <dl>
+                        {Object.entries({
+                          Instructor: x.instructor,
+                          Feedback: x.feedback,
+                          'Next focus': x.focus,
+                          'Instructor review': x.readiness,
+                        }).map(([name, value]) => (
+                          <div key={name}>
+                            <dt>{name}</dt>
+                            <dd>{value || '—'}</dd>
+                          </div>
+                        ))}
+                      </dl>
                       <button onClick={() => show('Progress', x)}>
                         View skills
                       </button>
@@ -829,7 +855,7 @@ export default function School() {
               )}
               {['Learner', 'Parent'].includes(role) &&
                 ['Lessons', 'Progress'].includes(module) && (
-                  <Stats values={credits(data, learner)} />
+                  <LessonCredits values={credits(data, learner)} />
                 )}
               {listKey !== 'Dashboard' && (
                 <Records
