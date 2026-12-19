@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fields, day, list, statuses } from './model';
 import { period, Range } from './Insights';
-import { RecordTable, expand, columnsFor, numeric } from './RecordTable';
+import { Badge, RecordTable, expand, columnsFor, numeric } from './RecordTable';
 import { label } from './Editor';
 export function Records({ d, k, show, edit, can, role }) {
   const [query, q] = useState(''),

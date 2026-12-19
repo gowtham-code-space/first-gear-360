@@ -1,4 +1,4 @@
-import { fields, find, money, active } from './model';
+import { day, fields, find, money, active } from './model';
 import { label } from './Editor';
 import { bill, clock, minutes, course, validity, hours } from './operations';
 export function expand(d, k, x) {
