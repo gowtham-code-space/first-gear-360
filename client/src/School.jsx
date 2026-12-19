@@ -29,7 +29,15 @@ import {
 import { save, credits, bill, minutes, course } from './operations';
 import { Editor, Quiz, Modal, label } from './Editor';
 import { Insights, Stats, Bars } from './Insights';
-import { Records, expand, display, Badge } from './Records';
+import { Records } from './Records';
+import {
+  RecordTable,
+  expand,
+  display,
+  Badge,
+  columnsFor,
+  heading,
+} from './RecordTable';
 const key = 'firstgear-demo-v1',
   learner = 'Anaya Patil',
   teacher = 'Meera Joshi';
@@ -322,7 +330,7 @@ export default function School() {
                 .filter(([f]) => !hidden.includes(f))
                 .map(([f, v]) => (
                   <div key={f}>
-                    <dt>{label(f)}</dt>
+                    <dt>{heading(k, f)}</dt>
                     <dd>
                       {f === 'status' ? <Badge value={v} /> : display(f, v)}
                     </dd>
@@ -564,12 +572,17 @@ export default function School() {
             </article>
           ))
         ) : rows?.length ? (
-          rows.map((y) => (
-            <button className="entry" key={y.id} onClick={() => show(tab, y)}>
-              {y.id} · {y.date} ·{' '}
-              {y.name || y.feedback || y.amount || y.vehicle} · {y.status}
-            </button>
-          ))
+          <RecordTable
+            title={tab}
+            columns={columnsFor(tab)}
+            rows={rows.map((y) => expand(d, tab, y))}
+            onOpen={(x) =>
+              show(
+                tab,
+                rows.find((y) => y.id === x.id),
+              )
+            }
+          />
         ) : (
           <p>No records yet</p>
         )}

@@ -278,51 +278,160 @@ dl {
 .trend > div:last-child > div {
   background: var(--accent);
 }
-.entry {
-  display: flex;
-  justify-content: space-between;
-  text-align: left;
-  width: 100%;
-  padding: 14px 0;
-  border: 0;
-  border-top: var(--line);
-  border-radius: 0;
-  flex-wrap: wrap;
-}
-.entry strong {
-  font: 13px var(--font-mono);
-}
+
 .scroll,
 .board {
   overflow: auto;
+  max-width: 100%;
 }
 .scroll {
   border: var(--line);
   border-radius: var(--radius-md);
+  background: var(--white);
 }
 table {
   white-space: nowrap;
   width: 100%;
   text-align: left;
-  background: var(--white);
+}
+th,
+td {
+  padding: 12px 16px;
+  vertical-align: middle;
 }
 th {
   background: var(--color-surface-raised);
+}
+th:has(button),
+td:has(button) {
+  padding-block: 6px;
 }
 th button,
 td button {
   border: none;
   background: none;
+  padding: 0;
+  justify-content: flex-start;
+  text-align: inherit;
+}
+th button {
+  text-transform: inherit;
+  letter-spacing: inherit;
+  width: 100%;
+}
+th button span {
+  color: var(--quiet);
+  letter-spacing: 0;
+}
+th[aria-sort] button {
+  color: var(--accent);
 }
 td {
-  padding: 8px 14px;
   border-top: var(--line);
-  max-width: 300px;
+  max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-td:nth-child(2) {
-  font: 12px var(--font-mono);
+td button {
+  color: var(--accent);
+  font-weight: 600;
+}
+td button:hover {
+  text-decoration: underline;
+}
+.identifier,
+.number {
+  font: 13px var(--font-mono);
+}
+th.number {
+  font-size: 12px;
+}
+.number {
+  text-align: right;
+}
+.number button {
+  justify-content: flex-end;
+}
+tbody tr:hover,
+tbody tr:focus-within {
+  background: var(--color-surface-raised);
+}
+article .scroll :is(th, td) {
+  padding-inline: 12px;
+}
+article .scroll td {
+  white-space: normal;
+  font-size: 13px;
+}
+article .scroll td:first-child,
+.badge {
+  white-space: nowrap;
+}
+article .scroll th {
+  letter-spacing: 0.045em;
+}
+.record-tools input[type='text'],
+.record-tools input:not([type]) {
+  flex: 1;
+  min-width: min(190px, 100%);
+}
+.record-tools select {
+  max-width: min(100%, 210px);
+  text-overflow: ellipsis;
+}
+.record-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.record-pages {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.record-pages span {
+  margin-right: auto;
+}
+dialog dl {
+  gap: 0;
+  border: var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+dialog dl > div {
+  padding: 12px 16px;
+  border-bottom: var(--line);
+}
+dialog dl > div:nth-child(odd) {
+  border-right: var(--line);
+}
+dialog dd {
+  font-weight: 500;
+}
+@media (max-width: 640px) {
+  .record-tools select {
+    flex: 1 1 44%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .record-tools input:not([type]),
+  .record-pages span {
+    flex-basis: 100%;
+  }
+  .record-actions {
+    width: 100%;
+  }
+  .record-actions button {
+    flex: 1;
+  }
+  .record-pages {
+    justify-content: space-between;
+  }
+  dialog dl {
+    grid-template-columns: 1fr;
+  }
+  dialog dl > div:nth-child(odd) {
+    border-right: none;
+  }
 }
 .badge {
   display: inline-block;

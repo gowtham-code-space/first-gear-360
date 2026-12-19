@@ -1,3 +1,4 @@
+import { RecordTable, expand, summaryColumns } from './RecordTable';
 import { useState } from 'react';
 import { money, day, list, sum, active, find } from './model';
 import { bill, course, hours, validity, credits } from './operations';
@@ -119,13 +120,19 @@ export function Insights({ d, role, show, go, reports }) {
         <button onClick={() => go(k)}>View all →</button>
       </div>
       {!rows.length && <p>Nothing scheduled</p>}
-      {rows.slice(0, 5).map((x) => (
-        <button className="entry" key={x.id} onClick={() => show(k, x)}>
-          <strong>{x.time || x.date || x.service}</strong>
-          <span>{x.learner || x.name}</span>
-          <small>{x.vehicle || x.course || x.status}</small>
-        </button>
-      ))}
+      {rows.length > 0 && (
+        <RecordTable
+          title={title}
+          columns={summaryColumns(k, title)}
+          rows={rows.slice(0, 5).map((x) => expand(d, k, x))}
+          onOpen={(x) =>
+            show(
+              k,
+              rows.find((y) => y.id === x.id),
+            )
+          }
+        />
+      )}
     </article>
   );
   if (!['Owner', 'Accountant'].includes(role))
