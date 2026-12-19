@@ -41,6 +41,7 @@ export function Range({ value, set, custom, change }) {
     <>
       <select
         aria-label="Date range"
+        className={value === 'All dates' ? '' : 'selected'}
         value={value}
         onChange={(e) => set(e.target.value)}
       >
@@ -258,7 +259,7 @@ export function Insights({ d, role, show, go, reports }) {
           <h2>Collections · last 8 days of range</h2>
           <div className="trend">
             {trend.map(([date, n]) => (
-              <div key={date} title={money(n)}>
+              <div key={date} tabIndex={0} aria-label={date + ' ' + money(n)} data-value={money(n)}>
                 <div style={{ height: Math.max(1, (n / max) * 145) }} />
                 <small>
                   {date.slice(3)}/{date.slice(0, 2)}

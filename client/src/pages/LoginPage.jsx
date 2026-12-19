@@ -41,21 +41,7 @@ export function LoginPage() {
         <button onClick={() => help.current.showModal()}>Sign-in help</button>
       </nav>
       <main>
-        <h1>
-          Welcome to{' '}
-          <span>
-            FirstGear 360
-            <svg aria-hidden="true" viewBox="0 0 300 20">
-              <path
-                d="M3 10 Q94 0 296 6 Q195 6 94 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-            </svg>
-          </span>
-        </h1>
+        <h1>Welcome to FirstGear 360</h1>
         <div className="portal-columns">
           <section id="about">
             <h2>Driving school portal</h2>

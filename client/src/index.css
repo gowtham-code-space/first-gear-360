@@ -47,7 +47,7 @@ b {
   font-weight: 600;
 }
 h1 {
-  font-size: 26px;
+  font-size: 24px;
   letter-spacing: -0.04em;
 }
 h2 {
@@ -109,8 +109,7 @@ button:disabled {
   padding-inline: 16px;
 }
 .primary:hover {
-  background: var(--accent);
-  opacity: 0.85;
+  background: color-mix(in srgb, var(--accent) 85%, var(--color-foreground));
 }
 .selected {
   color: var(--accent);
@@ -138,10 +137,10 @@ footer,
 .search {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 aside h2 {
-  height: 68px;
+  height: 60px;
   padding-left: 10px;
   font-size: 20px;
 }
@@ -155,17 +154,17 @@ aside summary,
 th {
   font: 12px var(--font-mono);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.045em;
   color: var(--quiet);
 }
 aside summary {
-  padding: 20px 8px 8px;
+  padding: 14px 8px 6px;
 }
 .workspace {
   margin-left: 232px;
 }
 header {
-  height: 68px;
+  height: 60px;
   padding: 0 32px;
   background: var(--white);
   border-bottom: var(--line);
@@ -193,7 +192,7 @@ header {
 main {
   max-width: 1360px;
   margin: auto;
-  padding: 28px 32px 80px;
+  padding: 20px 32px 80px;
 }
 .row,
 footer,
@@ -205,7 +204,7 @@ footer,
   justify-content: space-between;
 }
 .tools {
-  margin: 18px 0;
+  margin: 16px 0;
 }
 footer {
   justify-content: end;
@@ -214,8 +213,8 @@ article,
 dialog {
   border: var(--line);
   background: var(--white);
-  border-radius: var(--radius-xl);
-  padding: 22px;
+  border-radius: var(--radius-md);
+  padding: 20px;
   min-width: 0;
 }
 .pair,
@@ -224,7 +223,7 @@ dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  margin: 18px 0;
+  margin: 16px 0;
 }
 .bar {
   font-size: 13px;
@@ -255,7 +254,7 @@ dl {
   min-width: 0;
 }
 .trend small {
-  font: 11px var(--font-mono);
+  font: 12px var(--font-mono);
 }
 .trend > div > div {
   background: var(--color-teal);
@@ -283,7 +282,7 @@ table {
 }
 th,
 td {
-  padding: 12px 16px;
+  padding: 8px 12px;
   vertical-align: middle;
 }
 th {
@@ -291,7 +290,7 @@ th {
 }
 th:has(button),
 td:has(button) {
-  padding-block: 6px;
+  padding-block: 2px;
 }
 th button,
 td button {
@@ -423,10 +422,9 @@ dialog dd {
 .badge {
   display: inline-block;
   font-size: 12px;
-  border: 1px solid color-mix(in srgb, currentColor 30%, white);
-  background: color-mix(in srgb, currentColor 10%, white);
-  padding: 4px 10px;
-  border-radius: 30px;
+  border: var(--line);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
 }
 .board {
@@ -435,7 +433,7 @@ dialog dd {
 }
 .board section {
   flex: 1;
-  min-width: 160px;
+  min-width: 156px;
   padding: 8px;
   background: var(--color-muted);
   border-radius: var(--radius-md);
@@ -453,7 +451,7 @@ dialog dd {
 }
 .month {
   display: grid;
-  grid-template-columns: repeat(7, minmax(160px, 1fr));
+  grid-template-columns: repeat(7, minmax(156px, 1fr));
 }
 dialog {
   margin: auto;
@@ -506,7 +504,7 @@ output {
 @media (max-width: 1023px) {
   aside {
     display: none;
-    top: 68px;
+    top: 60px;
   }
   .visible {
     display: block;
@@ -543,19 +541,17 @@ output {
     max-width: 34vw;
     padding: 4px;
   }
-  .search svg {
-    display: none;
-  }
+
   .search input {
     padding: 2px;
   }
   .search article {
     position: fixed;
-    top: 68px;
+    top: 60px;
     left: 4vw;
   }
   .trend small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .row {
     gap: 6px;
@@ -618,7 +614,7 @@ output {
 .portal nav strong {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-right: auto;
   font-size: 21px;
   letter-spacing: -0.04em;
@@ -636,24 +632,8 @@ output {
 }
 .portal h1 {
   text-align: center;
-  color: var(--white);
-  background: var(--accent);
-  clip-path: polygon(0 8%, 100% 0, 96% 89%, 4% 100%);
-  padding: 36px 8% 54px;
-  font-size: clamp(32px, 4vw, 52px);
-  line-height: 1.24;
-  font-style: italic;
-}
-.portal h1 span {
-  position: relative;
-  display: inline-block;
-}
-.portal h1 svg {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 100%;
-  color: var(--color-gold);
+  font-size: 24px;
+  color: var(--accent);
 }
 .portal-columns {
   display: grid;
@@ -661,10 +641,10 @@ output {
   align-items: center;
   gap: clamp(40px, 7vw, 104px);
   max-width: 1020px;
-  margin: clamp(36px, 7vh, 80px) auto 0;
+  margin: 32px auto 0;
 }
 .portal h2 {
-  font-size: 26px;
+  font-size: 18px;
   letter-spacing: -0.035em;
 }
 .portal p:not([role]),
@@ -674,8 +654,8 @@ output {
 }
 #about {
   padding: 32px;
-  border-radius: var(--radius-xl);
-  border-left: 5px solid var(--accent);
+  border-radius: var(--radius-md);
+  border: var(--line);
   background: color-mix(in srgb, var(--accent) 7%, var(--white));
 }
 .portal-feature {
@@ -758,12 +738,9 @@ output {
     gap: 8px;
     font-size: 13px;
   }
-  .portal h1 {
-    padding: 24px 6% 36px;
-    font-size: clamp(24px, 6vw, 32px);
-  }
+
   #about {
-    padding: 22px;
+    padding: 20px;
   }
 }
 
@@ -796,7 +773,7 @@ output {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  min-height: 60px;
+  min-height: 52px;
   padding: 10px 18px;
 }
 .school-overview dl > div + div {
@@ -833,7 +810,7 @@ output {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 1px;
-  margin: 18px 0;
+  margin: 16px 0;
 }
 .metric-strip {
   overflow: hidden;
@@ -923,4 +900,203 @@ dialog .school-overview dl > div {
     font-size: 17px;
     padding-block: 10px;
   }
+}
+
+/* Application navigation and control panels */
+aside h2 {
+  color: var(--accent);
+  position: sticky;
+  top: 0;
+  background: var(--white);
+  border-bottom: var(--line);
+  margin-bottom: 12px;
+  z-index: 1;
+}
+aside button { font-size: 13px; }
+aside .selected {
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 600;
+}
+.scrim { display: none; }
+.search {
+  max-width: 560px;
+  margin-right: auto;
+  background: var(--color-background);
+  border: var(--line);
+  border-radius: var(--radius-md);
+  padding-left: 12px;
+  color: var(--quiet);
+}
+.search input {
+  background: transparent;
+  padding-left: 0;
+  color: var(--color-foreground);
+}
+.search article {
+  left: 0;
+  padding: 8px;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-foreground) 10%, transparent);
+}
+.search button {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  border: none;
+  overflow-wrap: anywhere;
+}
+.search p { padding-inline: 12px; }
+.search p:not(:first-child) { display: none; }
+.search button:last-child { color: var(--accent); }
+.workspace main > .row:first-of-type { margin: 4px 0 16px; }
+.tools:empty { display: none; }
+.record-tools {
+  padding: 12px;
+  border: var(--line);
+  background: var(--white);
+  border-radius: var(--radius-md);
+  margin-block: 12px;
+}
+.views, dialog > .tools:has([aria-pressed]) {
+  gap: 4px;
+  border-bottom: var(--line);
+  margin-bottom: 0;
+}
+button[aria-pressed] {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  padding-inline: 12px;
+}
+button[aria-pressed=true] {
+  border-color: var(--accent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 8%, var(--white));
+}
+button[aria-pressed]:hover { background: var(--color-secondary); }
+select.selected { border-color: var(--accent); }
+.scroll { max-height: 70dvh; }
+.scroll th { position: sticky; top: 0; z-index: 1; }
+td { font-size: 13px; }
+td button { overflow-wrap: anywhere; white-space: normal; }
+.badge {
+  color: color-mix(in srgb, var(--tone) 78%, var(--color-foreground));
+  background: color-mix(in srgb, var(--tone) 9%, var(--white));
+  border-color: color-mix(in srgb, var(--tone) 24%, var(--white));
+}
+.board section { min-height: 132px; }
+.board :focus-visible, .views :focus-visible, .trend :focus-visible {
+  outline-offset: -2px;
+}
+@media (max-width: 767px) {
+  .board:not(.month) section { min-width: min(78vw, 260px); }
+}
+.board h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 4px;
+}
+.board [aria-current=date] {
+  box-shadow: inset 0 3px var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--white));
+}
+.board [aria-current=date] h3 { color: var(--accent); }
+.board time { display: block; color: var(--accent); font: 13px var(--font-mono); margin-bottom: 4px; }
+.board button { overflow-wrap: anywhere; }
+.board button:hover { border-color: var(--accent); }
+.board .badge { white-space: normal; }
+.board section > small { text-align: center; padding: 12px 0; }
+
+/* Records, forms and feedback */
+body:has(dialog[open]) { overflow: hidden; }
+dialog > .row:first-child {
+  position: sticky;
+  top: -20px;
+  margin: -20px -20px 16px;
+  padding: 12px 20px;
+  background: var(--white);
+  border-bottom: var(--line);
+  z-index: 2;
+}
+dialog h2, label, .row > *, .form > * { min-width: 0; overflow-wrap: anywhere; }
+dialog form footer { border-top: var(--line); padding-top: 16px; margin-bottom: 0; }
+label { font-size: 13px; }
+label input, label select { font-size: 14px; margin: 4px 0 0; }
+label span[aria-hidden] { color: var(--accent); }
+input:disabled, select:disabled { background: var(--color-muted); color: var(--quiet); }
+input[type=file]::file-selector-button { color: var(--accent); font-weight: 600; margin-right: 12px; }
+.document { margin-top: 12px; font-weight: 600; }
+.document svg { display: inline; margin-right: 8px; color: var(--accent); }
+.document img, .document iframe { width: 100%; margin-top: 12px; max-height: 60dvh; object-fit: contain; }
+.document iframe { height: 60dvh; }
+output { max-width: calc(100vw - 48px); pointer-events: none; z-index: 6; }
+p[role=alert], article[role=status] {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+p[role=alert] { color: color-mix(in srgb, var(--color-error) 75%, var(--color-foreground)); }
+article[role=status] { margin-top: 12px; text-align: center; color: var(--quiet); }
+
+/* Dashboard and reporting */
+.school-overview h2, .metric-strip strong { color: var(--accent); }
+
+.metric-strip span { overflow-wrap: anywhere; }
+.trend { gap: 8px; overflow-x: auto; padding-top: 32px; }
+.trend > div { min-width: 48px; position: relative; }
+.trend > div:is(:hover, :focus)::before {
+  content: attr(data-value);
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  background: var(--color-foreground);
+  color: var(--white);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  z-index: 1;
+}
+.trend > div:nth-last-child(-n+2)::before { right: 0; left: auto; }
+.portal-access { border: var(--line); padding: 24px; border-radius: var(--radius-md); }
+
+@media (max-width: 1023px) {
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 60px 0 0;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    z-index: 3;
+  }
+  .scrim, .scrim:hover { background: color-mix(in srgb, var(--color-foreground) 35%, transparent); }
+}
+@media (max-width: 767px) {
+  header { height: auto; padding: 8px 12px; flex-wrap: wrap; gap: 8px; }
+  header select { flex: 1; min-width: 0; max-width: none; }
+  .search { order: 1; flex-basis: 100%; max-width: none; }
+
+  .search article { top: 106px; left: 4vw; width: 92vw; }
+  aside, .scrim { top: 106px; }
+  .record-tools input[type=date] { min-width: 0; flex: 1 1 128px; }
+  .views { flex-wrap: nowrap; overflow-x: auto; }
+  dialog > .row:first-child { top: -14px; margin: -14px -14px 12px; padding: 8px 14px; }
+  dialog > .row:first-child h2 { flex: 1; }
+  .portal-access { padding: 16px; }
+}
+@media print {
+  .scroll { max-height: none; }
+  .scroll th, dialog > .row:first-child { position: static; }
+}
+.board .more-lessons {
+  color: var(--accent);
+  text-align: center;
+  border-color: transparent;
+  background: transparent;
+}
+.board .more-lessons:hover {
+  background: var(--white);
 }

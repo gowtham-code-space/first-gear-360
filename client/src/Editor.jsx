@@ -31,7 +31,7 @@ export function Modal({ title, close, children }) {
     return () => el.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog aria-label={title} ref={ref} onCancel={close}>
       <div className="row">
         <h2>{title}</h2>
         <button aria-label="Close" onClick={close}>
@@ -240,6 +240,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
           return (
             <label key={f}>
               {label(f)}
+              {props.required && !props.disabled && <span aria-hidden="true"> *</span>}
               {opts ? (
                 <select {...props}>
                   {optional.includes(f) && <option value="">None</option>}
