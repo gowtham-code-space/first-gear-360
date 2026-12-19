@@ -30,15 +30,18 @@ export function hashToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
-export function signAccessToken(user) {
+export function signAccessToken(user, familyId = null) {
+  const payload = {
+    sub: user.id,
+    email: user.email,
+    role: user.role,
+    type: AUTH_CONSTANTS.ACCESS_TOKEN_TYPE,
+  };
+  if (familyId) {
+    payload.familyId = familyId;
+  }
   return jwt.sign(
-    {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      ...(user.tenantId && { tid: user.tenantId }),
-      type: AUTH_CONSTANTS.ACCESS_TOKEN_TYPE,
-    },
+    payload,
     env.JWT_ACCESS_SECRET,
     {
       expiresIn: env.JWT_ACCESS_EXPIRES_IN,

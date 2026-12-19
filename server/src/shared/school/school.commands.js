@@ -8,11 +8,11 @@ export function runCommand(actor, name, key, input, task) {
   }
   const hash = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   return transaction(async (db) => {
-    await db.$executeRaw(sql`INSERT INTO command_receipts (tenant_id, user_id, command_name, request_key, request_hash)
-      VALUES (${actor.tenantId}, ${actor.userId}, ${name}, ${key}, ${hash})
+    await db.$executeRaw(sql`INSERT INTO command_receipts (user_id, command_name, request_key, request_hash)
+      VALUES (${actor.userId}, ${name}, ${key}, ${hash})
       ON DUPLICATE KEY UPDATE request_key = request_key`);
     const receipt = await one(db, sql`SELECT request_hash, response_json FROM command_receipts
-      WHERE tenant_id = ${actor.tenantId} AND user_id = ${actor.userId} AND command_name = ${name}
+      WHERE user_id = ${actor.userId} AND command_name = ${name}
       AND request_key = ${key} FOR UPDATE`);
     if (receipt.request_hash !== hash) throw ApiError.conflict('This request key has already been used with different data');
     if (receipt.response_json != null) {
@@ -21,7 +21,7 @@ export function runCommand(actor, name, key, input, task) {
     const result = await task(db);
     const payload = JSON.stringify(result, (_key, value) => typeof value === 'bigint' ? value.toString() : value);
     await db.$executeRaw(sql`UPDATE command_receipts SET response_json = ${payload}
-      WHERE tenant_id = ${actor.tenantId} AND user_id = ${actor.userId} AND command_name = ${name} AND request_key = ${key}`);
+      WHERE user_id = ${actor.userId} AND command_name = ${name} AND request_key = ${key}`);
     return JSON.parse(payload);
   });
 }

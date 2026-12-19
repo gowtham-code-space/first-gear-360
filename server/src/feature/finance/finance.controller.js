@@ -10,7 +10,7 @@ export const expenseRecord = commandController('expense-record', service.expense
 export const payrollCreate = commandController('payroll-create', service.payrollCreate, 201);
 export const payrollSettle = commandController('payroll-settle', service.payrollSettle);
 
-export async function overview(req, res) {
-  const data = await getOverview(req.membership);
+export async function overview(_req, res) {
+  const data = await getOverview();
   sendSuccess(res, { data });
 }

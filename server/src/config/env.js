@@ -29,7 +29,6 @@ const envSchema = z.object({
   DATABASE_CA_PATH: z.string().optional(),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   SEARCH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
-  GOOGLE_TENANT_SLUG: z.string().min(1).default('firstgear-demo'),
 
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),

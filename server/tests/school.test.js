@@ -37,22 +37,22 @@ test('configured TiDB serves school data and rejects overlapping trial bookings'
   const rollback = new Error('Roll back integration fixtures');
   assert.equal((await checkDatabaseHealth()).status, 'up');
   await assert.rejects(transaction(async (db) => {
-      const tenant = await one(db, sql`SELECT id, timezone FROM tenants WHERE slug = 'firstgear-demo' AND is_demo = TRUE`);
+      const tenant = await one(db, sql`SELECT id, timezone FROM school_settings WHERE id = 1`);
       assert.ok(tenant, 'demo tenant exists');
-      const course = await one(db, sql`SELECT id FROM courses WHERE tenant_id = ${tenant.id} AND code = 'CAR_LEARNER'`);
-      const instructor = await one(db, sql`SELECT id FROM instructors WHERE tenant_id = ${tenant.id} AND employee_code = 'INS-01'`);
-      const vehicle = await one(db, sql`SELECT id FROM vehicles WHERE tenant_id = ${tenant.id} AND vehicle_code = 'CAR-01'`);
-      await one(db, sql`SELECT COUNT(*) AS total FROM v_invoice_balances WHERE tenant_id = ${tenant.id}`);
+      const course = await one(db, sql`SELECT id FROM courses WHERE code = 'CAR_LEARNER'`);
+      const instructor = await one(db, sql`SELECT id FROM instructors WHERE employee_code = 'INS-01'`);
+      const vehicle = await one(db, sql`SELECT id FROM vehicles WHERE vehicle_code = 'CAR-01'`);
+      await one(db, sql`SELECT COUNT(*) AS total FROM v_invoice_balances `);
       const unique = randomUUID();
-      const userId = await insert(db, 'users', { tenant_id: tenant.id, full_name: 'Rollback fixture',
+      const userId = await insert(db, 'users', { full_name: 'Rollback fixture',
         email: `${unique}@example.invalid`, is_active: true });
       const enquiryId = await insert(db, 'enquiries', {
-        tenant_id: tenant.id, full_name: 'Rollback fixture', phone: '0000000000', source: 'phone', interested_course_id: course.id,
+        full_name: 'Rollback fixture', phone: '0000000000', source: 'phone', interested_course_id: course.id,
       });
       const startsAt = new Date();
       startsAt.setUTCDate(startsAt.getUTCDate() + 30);
       startsAt.setUTCHours(4, 30, 0, 0);
-      const actor = { tenantId: tenant.id, userId, timezone: tenant.timezone };
+      const actor = { userId, timezone: tenant.timezone };
       const booking = {
         lesson_type: 'trial', enquiry_id: String(enquiryId), instructor_id: String(instructor.id),
         vehicle_id: String(vehicle.id), starts_at: startsAt,
@@ -68,15 +68,15 @@ test('configured TiDB records split payments and rejects an invoice overpayment'
 }, async () => {
   const rollback = new Error('Roll back finance fixtures');
   await assert.rejects(transaction(async (db) => {
-    const tenant = await one(db, sql`SELECT id, timezone FROM tenants WHERE slug = 'firstgear-demo' AND is_demo = TRUE`);
+    const tenant = await one(db, sql`SELECT id, timezone FROM school_settings WHERE id = 1`);
     const unique = randomUUID();
     const userId = await insert(db, 'users', {
-      tenant_id: tenant.id, full_name: 'Finance rollback fixture', email: `${unique}@example.invalid`, is_active: true,
+      full_name: 'Finance rollback fixture', email: `${unique}@example.invalid`, is_active: true,
     });
     const learnerId = await insert(db, 'learners', {
-      tenant_id: tenant.id, learner_code: unique, full_name: 'Finance rollback fixture',
+      learner_code: unique, full_name: 'Finance rollback fixture',
     });
-    const actor = { tenantId: tenant.id, userId, timezone: tenant.timezone };
+    const actor = { userId, timezone: tenant.timezone };
     const { id: invoiceId } = await invoiceCreate(db, actor, invoiceCreateBody.parse({
       learner_id: String(learnerId), invoice_number: unique, invoice_type: 'other',
       issued_on: '2026-12-01', lines: [{ description: 'Demo line', charge_type: 'other', unit_price: '100.00', tax_rate: '0' }],
@@ -100,26 +100,26 @@ test('learner booking and credits require ownership and cancellation uses the le
 }, async () => {
   const rollback = new Error('Roll back self-service fixtures');
   await assert.rejects(transaction(async (db) => {
-    const tenant = await one(db, sql`SELECT id, timezone FROM tenants WHERE slug = 'firstgear-demo'`);
-    const course = await one(db, sql`SELECT id FROM courses WHERE tenant_id = ${tenant.id} AND code = 'CAR_LEARNER'`);
-    const instructor = await one(db, sql`SELECT id FROM instructors WHERE tenant_id = ${tenant.id} AND employee_code = 'INS-01'`);
-    const vehicle = await one(db, sql`SELECT id FROM vehicles WHERE tenant_id = ${tenant.id} AND vehicle_code = 'CAR-01'`);
+    const tenant = await one(db, sql`SELECT id, timezone FROM school_settings WHERE id = 1`);
+    const course = await one(db, sql`SELECT id FROM courses WHERE code = 'CAR_LEARNER'`);
+    const instructor = await one(db, sql`SELECT id FROM instructors WHERE employee_code = 'INS-01'`);
+    const vehicle = await one(db, sql`SELECT id FROM vehicles WHERE vehicle_code = 'CAR-01'`);
     const unique = randomUUID();
     const userId = await insert(db, 'users', {
-      tenant_id: tenant.id, full_name: 'Self-service fixture', email: `${unique}@example.invalid`, is_active: true,
+      full_name: 'Self-service fixture', email: `${unique}@example.invalid`, is_active: true,
     });
     const learnerId = await insert(db, 'learners', {
-      tenant_id: tenant.id, user_id: userId, learner_code: unique, full_name: 'Self-service fixture',
+      user_id: userId, learner_code: unique, full_name: 'Self-service fixture',
     });
     const enrollmentId = await insert(db, 'enrollments', {
-      tenant_id: tenant.id, learner_id: learnerId, course_id: course.id, enrollment_code: unique,
+      learner_id: learnerId, course_id: course.id, enrollment_code: unique,
       agreed_price: '100.00', included_lessons: 1, lesson_duration_minutes: 45, status: 'active',
       documents_status: 'verified', signed_at: new Date(),
     });
     await insert(db, 'lesson_credit_entries', {
-      tenant_id: tenant.id, enrollment_id: enrollmentId, entry_type: 'grant', credit_delta: 1, idempotency_key: unique,
+      enrollment_id: enrollmentId, entry_type: 'grant', credit_delta: 1, idempotency_key: unique,
     });
-    const actor = { tenantId: tenant.id, userId, timezone: tenant.timezone, permissions: new Set(['learning.read_own']) };
+    const actor = { userId, timezone: tenant.timezone, permissions: new Set(['learning.read_own']) };
     const other = { ...actor, userId: 0n };
     const startsAt = new Date();
     startsAt.setUTCDate(startsAt.getUTCDate() + 30);
@@ -134,7 +134,7 @@ test('learner booking and credits require ownership and cancellation uses the le
     assert.equal(Number((await findCreditBalance(db, actor, enrollmentId)).available_credits), 0);
     await assert.rejects(lessonStatus(db, other, { action: 'cancel' }, lesson.id), { statusCode: 404 });
     assert.equal((await lessonStatus(db, actor, { action: 'cancel', source: 'school' }, lesson.id)).status, 'cancelled');
-    const row = await one(db, sql`SELECT cancellation_source FROM lessons WHERE tenant_id = ${tenant.id} AND id = ${lesson.id}`);
+    const row = await one(db, sql`SELECT cancellation_source FROM lessons WHERE id = ${lesson.id}`);
     assert.equal(row.cancellation_source, 'learner');
     assert.equal(Number((await findCreditBalance(db, actor, enrollmentId)).available_credits), 1);
     throw rollback;

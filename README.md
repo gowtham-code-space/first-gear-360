@@ -19,7 +19,7 @@ FirstGear trains **~120 new learners a month** with **12 dual-control cars**, **
 
 1. **Enquiries & One-Time Enrollment** — Capture calls, walk-ins, and trial lessons; convert smoothly into courses with one-time ID/address/photo collection, mobile e-signature, and searchable learner history.
 2. **Smart Scheduling (6 AM – 8 PM)** — Conflict-free booking for 45-min car and 30-min scooter slots across morning/evening shifts, home pick-up & woman-instructor preferences, day-before reminders, automatic lesson countdowns (with <3 hr late-cancellation rules), and extra-lesson billing (e.g., ₹450/lesson).
-3. **Learner Progress & Practice Tests** — Mobile lesson logs (skills practised & ratings) visible to any instructor and paying parents, plus mobile road-sign practice tests to flag test readiness.
+3. **Learner Progress & Practice Tests** — Mobile lesson logs (skills practised & ratings) visible to assigned instructors and the learner, plus mobile road-sign practice tests to flag test readiness.
 4. **RTO Licence Pipeline** — Track every learner from document collection through the mandatory 30-day learner-to-test wait and 6-month learner's licence expiry, assign the practised car on test day, and handle re-tests or post-pass reviews/upsells.
 5. **Fleet, Breakdowns & Fines** — Centralize vehicle papers, servicing, insurance reminders, and fuel logs; handle 6:15 AM breakdowns with instant lesson reassignment and trace traffic fines to the active driver.
 6. **GST Billing & Owner Analytics** — Split-payment tracking (cash, card, UPI), GST invoices separating government licence fees from school fees, instructor hour payouts, and live metrics (revenue per course, vehicle cost, first-try pass rate, enquiry-to-enrollment conversion).
@@ -81,7 +81,7 @@ Paths below use the `/api/v1` prefix. List routes accept `limit` (1–100) and a
 
 | Area | Routes |
 |---|---|
-| Membership | `/users`, `/users/:id/membership`, `/roles`, `/permissions`, `/learners/:id/account`, `/learners/:id/parent-access` |
+| Membership | `/users`, `/users/:id/membership`, `/roles`, `/permissions`, `/learners/:id/account` |
 | Admissions | `/courses`, `/enquiries`, `/learners`, `/learners/:id/verify-eligibility`, `/enrollments`, `/enrollments/:id/documents`, `/learner-documents/:id/review`, `/enrollments/:id/activate` |
 | Calendar | `/operating-hours`, `/instructors`, `/instructor-shifts`, `/instructor-leaves`, `/instructor-attendance`, `/lessons`, `/lessons/:id/reschedule`, `/lessons/:id/status` |
 | Learning | `/assessments`, `/lessons/:id/assessments`, `/practice-tests`, `/questions`, `/practice-tests/:id/attempts`, `/practice-attempts/:id/questions`, `/practice-attempts/:id/submit` |

@@ -5,6 +5,7 @@ import { LoadingState } from '../components/feedback/LoadingState.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardBody } from '../components/ui/Card.jsx';
 import { ROUTES } from '../constants/routes.js';
+import { getRoleHomePath } from '../constants/roles.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { AuthLayout } from '../layouts/AuthLayout.jsx';
 
@@ -16,10 +17,10 @@ export function AuthCallbackPage() {
   useEffect(() => {
     let active = true;
 
-    refreshAuth().then((ok) => {
+    refreshAuth().then((user) => {
       if (!active) return;
-      if (ok) {
-        navigate(ROUTES.HOME, { replace: true });
+      if (user) {
+        navigate(getRoleHomePath(user), { replace: true });
       } else {
         setFailed(true);
       }

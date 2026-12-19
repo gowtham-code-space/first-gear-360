@@ -28,11 +28,7 @@ export async function connectDatabase() {
 }
 
 export async function verifyDatabaseSchema() {
-  await prisma.$queryRaw`SELECT t.id FROM tenants t
-    LEFT JOIN command_receipts c ON c.tenant_id = t.id
-    LEFT JOIN refresh_sessions s ON s.tenant_id = t.id
-    LEFT JOIN oauth_identities o ON o.tenant_id = t.id
-    LIMIT 1`;
+  await prisma.$queryRaw`SELECT id, timezone FROM school_settings WHERE id = 1`;
 }
 
 export async function disconnectDatabase() {

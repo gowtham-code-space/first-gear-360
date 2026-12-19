@@ -15,9 +15,9 @@ export async function one(db, statement) {
   return row;
 }
 
-export async function requireRow(db, table, tenantId, id, lock = false) {
+export async function requireRow(db, table, id, lock = false) {
   const row = await one(db, sql`SELECT * FROM ${identifier(table)}
-    WHERE tenant_id = ${tenantId} AND id = ${id} ${lock ? sql`FOR UPDATE` : empty}`);
+    WHERE id = ${id} ${lock ? sql`FOR UPDATE` : empty}`);
   if (!row) throw ApiError.notFound('Record not found');
   return row;
 }
@@ -30,10 +30,10 @@ export async function insert(db, table, data) {
   return id;
 }
 
-export function update(db, table, tenantId, id, data) {
+export function update(db, table, id, data) {
   const assignments = Object.entries(data).map(([key, value]) => sql`${identifier(key)} = ${value}`);
   return db.$executeRaw(sql`UPDATE ${identifier(table)} SET ${join(assignments)}
-    WHERE tenant_id = ${tenantId} AND id = ${id}`);
+    WHERE id = ${id}`);
 }
 
 export async function transaction(task) {

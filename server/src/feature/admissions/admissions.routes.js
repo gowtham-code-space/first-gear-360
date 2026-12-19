@@ -40,7 +40,7 @@ export function registerAdmissions({ catalog, browse, command }) {
   catalog('/courses', school, coursesResource, {
     create: coursesCreateBody,
     edit: coursesEditBody,
-    read: [school, admissions, calendar, learning, 'learning.read_own', 'learning.read_authorized'],
+    read: [school, admissions, calendar, learning, 'learning.read_own'],
   });
   catalog('/course-components', school, courseComponentsResource, {
     create: courseComponentsCreateBody,

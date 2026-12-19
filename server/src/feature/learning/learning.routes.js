@@ -1,4 +1,4 @@
-import { requirePermission } from '../../middleware/tenant.js';
+import { requirePermission } from '../../middleware/membership.js';
 import { validate } from '../../middleware/validate.js';
 import { params } from '../../shared/school/school.validation.js';
 import {
@@ -33,7 +33,7 @@ const learner = 'learning.read_own';
 
 const school = 'school.manage';
 
-const readers = [learning, learner, 'learning.read_authorized'];
+const readers = [learning, learner];
 
 export function registerLearning({ router, catalog, browse, command }) {
   catalog('/skills', school, skillsResource, { create: skillsCreateBody, edit: skillsEditBody, read: readers });

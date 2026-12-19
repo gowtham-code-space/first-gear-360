@@ -1,5 +1,5 @@
 import express from 'express';
-import { requirePermission } from '../../middleware/tenant.js';
+import { requirePermission } from '../../middleware/membership.js';
 import { validate } from '../../middleware/validate.js';
 import { params } from '../../shared/school/school.validation.js';
 import { ApiError } from '../../utils/ApiError.js';

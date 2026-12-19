@@ -1,6 +1,6 @@
 import { reminders } from './reminders';
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Navigate, useParams, useNavigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import gauge from '@iconify-icons/lucide/layout-dashboard';
 import users from '@iconify-icons/lucide/users';
@@ -13,6 +13,8 @@ import bell from '@iconify-icons/lucide/bell';
 import menu from '@iconify-icons/lucide/menu';
 import settings from '@iconify-icons/lucide/settings';
 import search from '@iconify-icons/lucide/search';
+import { getUserRoleConfig } from './constants/roles.js';
+import { ROUTES } from './constants/routes.js';
 import { useAuth } from './hooks/useAuth';
 import {
   day,
@@ -41,6 +43,7 @@ import {
 const key = 'firstgear-demo-v1',
   learner = 'Anaya Patil',
   teacher = 'Meera Joshi';
+const validModules = Object.keys(fields).concat('Reports');
 const icons = {
   Dashboard: gauge,
   Lessons: calendar,
@@ -108,20 +111,22 @@ function scope(data, role) {
 export default function School() {
   const menuButton = useRef(null);
   const sidebar = useRef(null);
-  const { module = 'Dashboard' } = useParams(),
+  const { roleSlug, module: rawModule = 'Dashboard' } = useParams(),
     nav = useNavigate(),
     auth = useAuth();
+  const roleConfig = getUserRoleConfig(auth.user);
+  const role = roleConfig?.appRole || 'Learner';
+  const module =
+    validModules.find(
+      (name) => name.toLowerCase() === String(rawModule).toLowerCase(),
+    ) || 'Dashboard';
   const [data, set] = useState(load),
-    [role, switchRole] = useState(() =>
-      Object.hasOwn(roles, sessionStorage.demoRole)
-        ? sessionStorage.demoRole
-        : 'Owner',
-    ),
     [modal, open] = useState(null),
     [mobile, toggle] = useState(false),
     [query, q] = useState(''),
     [report, choose] = useState('Enrollments'),
-    [toast, tell] = useState('');
+    [toast, tell] = useState(''),
+    [loggingOut, setLoggingOut] = useState(false);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => tell(''), 3500);
@@ -151,8 +156,16 @@ export default function School() {
           ['Lessons', 'Progress', 'Maintenance'].includes(k)) ||
         (role === 'Learner' && ['Lessons', 'Feedback'].includes(k)));
   useEffect(() => {
-    if (mobile) sidebar.current.querySelector('button').focus();
+    if (mobile && sidebar.current) sidebar.current.querySelector('button')?.focus();
   }, [mobile]);
+
+  if (!roleConfig) {
+    return <Navigate to={ROUTES.UNAUTHORIZED} replace />;
+  }
+
+  if (roleSlug !== roleConfig.slug || rawModule !== module) {
+    return <Navigate to={`/${roleConfig.slug}/${module}`} replace />;
+  }
 
   function dismissMenu() {
     toggle(false);
@@ -163,7 +176,11 @@ export default function School() {
     open(null);
     toggle(false);
     q('');
-    nav('/' + k);
+    if (k === 'login') {
+      nav(ROUTES.LOGIN, { replace: true });
+    } else {
+      nav(`/${roleConfig.slug}/${k}`);
+    }
     window.scrollTo(0, 0);
   };
   const show = (k, row, tab = 'Overview') => open({ k, row, tab }),
@@ -698,21 +715,7 @@ export default function School() {
             <Icon icon={bell} />
             {d.Notifications.filter((x) => x.status === 'Unread').length}
           </button>
-          <select
-            aria-label="Demo role"
-            value={role}
-            onChange={(e) => {
-              sessionStorage.demoRole = e.target.value;
-              switchRole(e.target.value);
-              go('Dashboard');
-            }}
-          >
-            {Object.keys(roles).map((v) => (
-              <option key={v} value={v}>
-                Demo · {v}
-              </option>
-            ))}
-          </select>
+          <span aria-label="Signed-in role">{role}</span>
           <button
             className="selected"
             title="Profile"
@@ -923,24 +926,22 @@ export default function School() {
           {modal.profile ? (
             <>
               <p>
-                {auth.user?.name || 'Demo'} · {role}
+                <strong>{auth.user.name}</strong> · {role}
               </p>
-              {!auth.user && (
-                <button onClick={auth.loginWithGoogle}>
-                  Continue with Google
-                </button>
-              )}
+              {auth.user.email && <p>{auth.user.email}</p>}
               <button
+                disabled={loggingOut}
                 onClick={async () => {
+                  setLoggingOut(true);
                   try {
-                    if (auth.user) await auth.logout();
+                    await auth.logout();
                   } finally {
-                    sessionStorage.removeItem('demoRole');
+                    setLoggingOut(false);
                     go('login');
                   }
                 }}
               >
-                Log out
+                {loggingOut ? 'Logging out...' : 'Log out'}
               </button>
             </>
           ) : modal.edit ? (

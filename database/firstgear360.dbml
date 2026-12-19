@@ -2,29 +2,11 @@
 // MySQL 8.0.16+ | SQL dump is the source for check constraints, generated columns and views.
 Project firstgear360 {
   database_type: 'MySQL'
-  Note: 'Tenant-scoped demo schema. Composite FKs isolate data. Delete CASCADE is limited to owned children; business history is RESTRICT.'
-}
-
-Table tenants {
-  id bigint [pk, increment, not null]
-  name varchar(150) [not null]
-  slug varchar(80) [not null]
-  city varchar(100) [not null]
-  timezone varchar(64) [not null, default: 'Asia/Kolkata']
-  currency char(3) [not null, default: 'INR']
-  is_demo boolean [not null, default: true]
-  is_active boolean [not null, default: true]
-  created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  indexes {
-    slug [unique, name: 'uq_tenants_2']
-  }
-  Note: 'One school per tenant. Demo fixtures only.'
+  Note: 'Single driving school. Delete CASCADE is limited to owned children and business history is restricted.'
 }
 
 Table users {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   full_name varchar(150) [not null]
   email varchar(254) [not null]
   phone varchar(25) [null]
@@ -34,68 +16,63 @@ Table users {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_users_2']
-    (tenant_id, email) [unique, name: 'uq_users_3']
+    (email) [unique, name: 'uq_users_3']
   }
   Note: 'Store hashes only; deactivate rather than deleting users with history.'
 }
 
 Table roles {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   code varchar(40) [not null]
   name varchar(100) [not null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_roles_2']
-    (tenant_id, code) [unique, name: 'uq_roles_3']
+    (code) [unique, name: 'uq_roles_3']
   }
 }
 
 Table permissions {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   code varchar(100) [not null]
   module varchar(50) [not null]
   description varchar(255) [null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_permissions_2']
-    (tenant_id, code) [unique, name: 'uq_permissions_3']
+    (code) [unique, name: 'uq_permissions_3']
   }
 }
 
 Table role_permissions {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   role_id bigint [not null]
   permission_id bigint [not null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_role_permissions_2']
-    (tenant_id, role_id, permission_id) [unique, name: 'uq_role_permissions_3']
-    (tenant_id, permission_id) [name: 'ix_role_permissions_4']
+    (role_id, permission_id) [unique, name: 'uq_role_permissions_3']
+    (permission_id) [name: 'ix_role_permissions_4']
   }
 }
 
 Table user_roles {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   user_id bigint [not null]
   role_id bigint [not null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_user_roles_2']
-    (tenant_id, user_id, role_id) [unique, name: 'uq_user_roles_3']
-    (tenant_id, role_id) [name: 'ix_user_roles_4']
+    (user_id, role_id) [unique, name: 'uq_user_roles_3']
+    (role_id) [name: 'ix_user_roles_4']
   }
 }
 
 Table school_settings {
-  id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
+  id bigint [pk, not null, default: 1]
+  school_name varchar(150) [not null]
+  city varchar(100) [not null]
+  timezone varchar(64) [not null, default: 'Asia/Kolkata']
+  currency char(3) [not null, default: 'INR']
+  is_demo boolean [not null, default: true]
   school_address varchar(500) [null]
   contact_phone varchar(25) [null]
   cancellation_notice_minutes "smallint unsigned" [not null, default: 180]
@@ -106,16 +83,11 @@ Table school_settings {
   prices_include_gst boolean [null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  indexes {
-    (tenant_id, id) [unique, name: 'uq_school_settings_2']
-    tenant_id [unique, name: 'uq_school_settings_3']
-  }
   // CHECK constraints: see MySQL dump.
 }
 
 Table operating_hours {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   weekday "tinyint unsigned" [not null]
   opens_at time [not null]
   closes_at time [not null]
@@ -123,15 +95,13 @@ Table operating_hours {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_operating_hours_2']
-    (tenant_id, weekday) [unique, name: 'uq_operating_hours_3']
+    (weekday) [unique, name: 'uq_operating_hours_3']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table courses {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   code varchar(40) [not null]
   name varchar(120) [not null]
   vehicle_type varchar(20) [not null]
@@ -146,15 +116,13 @@ Table courses {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_courses_2']
-    (tenant_id, code) [unique, name: 'uq_courses_3']
+    (code) [unique, name: 'uq_courses_3']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table course_components {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   course_id bigint [not null]
   component_type varchar(30) [not null]
   name varchar(150) [not null]
@@ -162,15 +130,13 @@ Table course_components {
   duration_minutes "smallint unsigned" [null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_course_components_2']
-    (tenant_id, course_id, component_type) [unique, name: 'uq_course_components_3']
+    (course_id, component_type) [unique, name: 'uq_course_components_3']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table instructors {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   user_id bigint [null]
   employee_code varchar(40) [not null]
   full_name varchar(150) [not null]
@@ -185,17 +151,15 @@ Table instructors {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_instructors_2']
-    (tenant_id, employee_code) [unique, name: 'uq_instructors_3']
-    (tenant_id, user_id) [unique, name: 'uq_instructors_4']
-    (tenant_id, status) [name: 'ix_instructors_5']
+    (employee_code) [unique, name: 'uq_instructors_3']
+    (user_id) [unique, name: 'uq_instructors_4']
+    (status) [name: 'ix_instructors_5']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table instructor_shifts {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   instructor_id bigint [not null]
   weekday "tinyint unsigned" [not null]
   shift_name varchar(40) [not null]
@@ -206,15 +170,13 @@ Table instructor_shifts {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_instructor_shifts_2']
-    (tenant_id, instructor_id, weekday, effective_from) [name: 'ix_instructor_shifts_3']
+    (instructor_id, weekday, effective_from) [name: 'ix_instructor_shifts_3']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table instructor_leaves {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   instructor_id bigint [not null]
   starts_at datetime(3) [not null]
   ends_at datetime(3) [not null]
@@ -224,16 +186,14 @@ Table instructor_leaves {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_instructor_leaves_2']
-    (tenant_id, instructor_id, starts_at, ends_at) [name: 'ix_instructor_leaves_3']
-    (tenant_id, approved_by) [name: 'ix_instructor_leaves_4']
+    (instructor_id, starts_at, ends_at) [name: 'ix_instructor_leaves_3']
+    (approved_by) [name: 'ix_instructor_leaves_4']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table instructor_attendance {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   instructor_id bigint [not null]
   attendance_date date [not null]
   check_in_at datetime(3) [null]
@@ -242,15 +202,13 @@ Table instructor_attendance {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_instructor_attendance_2']
-    (tenant_id, instructor_id, attendance_date) [unique, name: 'uq_instructor_attendance_3']
+    (instructor_id, attendance_date) [unique, name: 'uq_instructor_attendance_3']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table learners {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   user_id bigint [null]
   learner_code varchar(40) [not null]
   full_name varchar(150) [not null]
@@ -271,43 +229,20 @@ Table learners {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_learners_2']
-    (tenant_id, learner_code) [unique, name: 'uq_learners_3']
-    (tenant_id, user_id) [unique, name: 'uq_learners_4']
-    (tenant_id, full_name) [name: 'ix_learners_5']
-    (tenant_id, phone) [name: 'ix_learners_6']
-    (tenant_id, status) [name: 'ix_learners_7']
-    (tenant_id, preferred_instructor_id) [name: 'ix_learners_8']
-    (tenant_id, eligibility_verified_by) [name: 'ix_learners_9']
+    (learner_code) [unique, name: 'uq_learners_3']
+    (user_id) [unique, name: 'uq_learners_4']
+    (full_name) [name: 'ix_learners_5']
+    (phone) [name: 'ix_learners_6']
+    (status) [name: 'ix_learners_7']
+    (preferred_instructor_id) [name: 'ix_learners_8']
+    (eligibility_verified_by) [name: 'ix_learners_9']
   }
   Note: 'Prototype eligibility is restricted to documented adult learners; no live verification or access.'
   // CHECK constraints: see MySQL dump.
 }
 
-Table learner_parent_access {
-  id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
-  learner_id bigint [not null]
-  parent_user_id bigint [not null]
-  can_view_progress boolean [not null, default: true]
-  can_view_fees boolean [not null, default: false]
-  granted_by bigint [not null]
-  granted_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  revoked_at datetime(3) [null]
-  created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  indexes {
-    (tenant_id, id) [unique, name: 'uq_learner_parent_access_2']
-    (tenant_id, learner_id, parent_user_id) [unique, name: 'uq_learner_parent_access_3']
-    (tenant_id, parent_user_id) [name: 'ix_learner_parent_access_4']
-    (tenant_id, granted_by) [name: 'ix_learner_parent_access_5']
-  }
-  // CHECK constraints: see MySQL dump.
-}
-
 Table enquiries {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   learner_id bigint [null]
   full_name varchar(150) [not null]
   phone varchar(25) [not null]
@@ -323,34 +258,30 @@ Table enquiries {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_enquiries_2']
-    (tenant_id, status, created_at) [name: 'ix_enquiries_3']
-    (tenant_id, phone) [name: 'ix_enquiries_4']
-    (tenant_id, next_followup_at) [name: 'ix_enquiries_5']
-    (tenant_id, learner_id) [name: 'ix_enquiries_6']
-    (tenant_id, interested_course_id) [name: 'ix_enquiries_7']
-    (tenant_id, assigned_staff_id) [name: 'ix_enquiries_8']
+    (status, created_at) [name: 'ix_enquiries_3']
+    (phone) [name: 'ix_enquiries_4']
+    (next_followup_at) [name: 'ix_enquiries_5']
+    (learner_id) [name: 'ix_enquiries_6']
+    (interested_course_id) [name: 'ix_enquiries_7']
+    (assigned_staff_id) [name: 'ix_enquiries_8']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table enquiry_notes {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   enquiry_id bigint [not null]
   author_user_id bigint [null]
   note text [not null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_enquiry_notes_2']
-    (tenant_id, enquiry_id, created_at) [name: 'ix_enquiry_notes_3']
-    (tenant_id, author_user_id) [name: 'ix_enquiry_notes_4']
+    (enquiry_id, created_at) [name: 'ix_enquiry_notes_3']
+    (author_user_id) [name: 'ix_enquiry_notes_4']
   }
 }
 
 Table enrollments {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   learner_id bigint [not null]
   course_id bigint [not null]
   enquiry_id bigint [null]
@@ -371,13 +302,12 @@ Table enrollments {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_enrollments_2']
-    (tenant_id, enrollment_code) [unique, name: 'uq_enrollments_3']
-    (tenant_id, enquiry_id) [unique, name: 'uq_enrollments_4']
-    (tenant_id, id, learner_id) [unique, name: 'uq_enrollments_5']
-    (tenant_id, learner_id, status) [name: 'ix_enrollments_6']
-    (tenant_id, course_id, enrolled_at) [name: 'ix_enrollments_7']
-    (tenant_id, preferred_instructor_id) [name: 'ix_enrollments_8']
+    (enrollment_code) [unique, name: 'uq_enrollments_3']
+    (enquiry_id) [unique, name: 'uq_enrollments_4']
+    (id, learner_id) [unique, name: 'uq_enrollments_5']
+    (learner_id, status) [name: 'ix_enrollments_6']
+    (course_id, enrolled_at) [name: 'ix_enrollments_7']
+    (preferred_instructor_id) [name: 'ix_enrollments_8']
   }
   Note: 'Price, included lesson count and duration are enrollment-time snapshots.'
   // CHECK constraints: see MySQL dump.
@@ -385,7 +315,6 @@ Table enrollments {
 
 Table learner_documents {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   learner_id bigint [not null]
   enrollment_id bigint [null]
   document_type varchar(30) [not null]
@@ -400,11 +329,10 @@ Table learner_documents {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_learner_documents_2']
-    (tenant_id, learner_id, document_type) [name: 'ix_learner_documents_3']
-    (tenant_id, enrollment_id, learner_id) [name: 'ix_learner_documents_4']
-    (tenant_id, uploaded_by) [name: 'ix_learner_documents_5']
-    (tenant_id, verified_by) [name: 'ix_learner_documents_6']
+    (learner_id, document_type) [name: 'ix_learner_documents_3']
+    (enrollment_id, learner_id) [name: 'ix_learner_documents_4']
+    (uploaded_by) [name: 'ix_learner_documents_5']
+    (verified_by) [name: 'ix_learner_documents_6']
   }
   Note: 'Private storage references only; no raw documents or public URLs.'
   // CHECK constraints: see MySQL dump.
@@ -412,7 +340,6 @@ Table learner_documents {
 
 Table vehicles {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   vehicle_code varchar(40) [not null]
   name varchar(100) [not null]
   registration_number varchar(40) [not null]
@@ -428,19 +355,17 @@ Table vehicles {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_vehicles_2']
-    (tenant_id, vehicle_code) [unique, name: 'uq_vehicles_3']
-    (tenant_id, registration_number) [unique, name: 'uq_vehicles_4']
-    (tenant_id, status, vehicle_type) [name: 'ix_vehicles_5']
-    (tenant_id, service_due_date) [name: 'ix_vehicles_6']
-    (tenant_id, assigned_instructor_id) [name: 'ix_vehicles_7']
+    (vehicle_code) [unique, name: 'uq_vehicles_3']
+    (registration_number) [unique, name: 'uq_vehicles_4']
+    (status, vehicle_type) [name: 'ix_vehicles_5']
+    (service_due_date) [name: 'ix_vehicles_6']
+    (assigned_instructor_id) [name: 'ix_vehicles_7']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table vehicle_documents {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   vehicle_id bigint [not null]
   document_type varchar(30) [not null]
   reference_number varchar(100) [null]
@@ -450,16 +375,14 @@ Table vehicle_documents {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_vehicle_documents_2']
-    (tenant_id, vehicle_id, document_type) [name: 'ix_vehicle_documents_3']
-    (tenant_id, expires_on) [name: 'ix_vehicle_documents_4']
+    (vehicle_id, document_type) [name: 'ix_vehicle_documents_3']
+    (expires_on) [name: 'ix_vehicle_documents_4']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table lessons {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   learner_id bigint [null]
   enquiry_id bigint [null]
   enrollment_id bigint [null]
@@ -485,18 +408,17 @@ Table lessons {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_lessons_2']
-    (tenant_id, id, enrollment_id) [unique, name: 'uq_lessons_3']
-    (tenant_id, instructor_id, starts_at, ends_at, status) [name: 'ix_lessons_4']
-    (tenant_id, vehicle_id, starts_at, ends_at, status) [name: 'ix_lessons_5']
-    (tenant_id, learner_id, starts_at, ends_at, status) [name: 'ix_lessons_6']
-    (tenant_id, enrollment_id, status) [name: 'ix_lessons_7']
-    (tenant_id, starts_at, status) [name: 'ix_lessons_8']
-    (tenant_id, enquiry_id) [name: 'ix_lessons_9']
-    (tenant_id, enrollment_id, learner_id) [name: 'ix_lessons_10']
-    (tenant_id, booked_by) [name: 'ix_lessons_11']
-    (tenant_id, cancelled_by) [name: 'ix_lessons_12']
-    (tenant_id, rescheduled_from_id) [name: 'ix_lessons_13']
+    (id, enrollment_id) [unique, name: 'uq_lessons_3']
+    (instructor_id, starts_at, ends_at, status) [name: 'ix_lessons_4']
+    (vehicle_id, starts_at, ends_at, status) [name: 'ix_lessons_5']
+    (learner_id, starts_at, ends_at, status) [name: 'ix_lessons_6']
+    (enrollment_id, status) [name: 'ix_lessons_7']
+    (starts_at, status) [name: 'ix_lessons_8']
+    (enquiry_id) [name: 'ix_lessons_9']
+    (enrollment_id, learner_id) [name: 'ix_lessons_10']
+    (booked_by) [name: 'ix_lessons_11']
+    (cancelled_by) [name: 'ix_lessons_12']
+    (rescheduled_from_id) [name: 'ix_lessons_13']
   }
   Note: 'Unified calendar including trials and simulated RTO slots. Indexed for half-open interval conflict checks; future transaction must lock resource rows and recheck intervals. This schema does not claim automatic overlap enforcement.'
   // CHECK constraints: see MySQL dump.
@@ -504,7 +426,6 @@ Table lessons {
 
 Table lesson_credit_entries {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   enrollment_id bigint [not null]
   lesson_id bigint [null]
   entry_type varchar(20) [not null]
@@ -514,12 +435,11 @@ Table lesson_credit_entries {
   created_by bigint [null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_lesson_credit_entries_2']
-    (tenant_id, idempotency_key) [unique, name: 'uq_lesson_credit_entries_3']
-    (tenant_id, lesson_id, entry_type) [unique, name: 'uq_lesson_credit_entries_4']
-    (tenant_id, enrollment_id, created_at) [name: 'ix_lesson_credit_entries_5']
-    (tenant_id, lesson_id, enrollment_id) [name: 'ix_lesson_credit_entries_6']
-    (tenant_id, created_by) [name: 'ix_lesson_credit_entries_7']
+    (idempotency_key) [unique, name: 'uq_lesson_credit_entries_3']
+    (lesson_id, entry_type) [unique, name: 'uq_lesson_credit_entries_4']
+    (enrollment_id, created_at) [name: 'ix_lesson_credit_entries_5']
+    (lesson_id, enrollment_id) [name: 'ix_lesson_credit_entries_6']
+    (created_by) [name: 'ix_lesson_credit_entries_7']
   }
   Note: 'Append-only credits: grant, purchase, one consume per lesson, refund or adjustment. Active reservations are derived from lessons.'
   // CHECK constraints: see MySQL dump.
@@ -527,21 +447,18 @@ Table lesson_credit_entries {
 
 Table skills {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   code varchar(50) [not null]
   name varchar(100) [not null]
   is_active boolean [not null, default: true]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_skills_2']
-    (tenant_id, code) [unique, name: 'uq_skills_3']
+    (code) [unique, name: 'uq_skills_3']
   }
 }
 
 Table lesson_assessments {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   lesson_id bigint [not null]
   instructor_id bigint [not null]
   feedback text [null]
@@ -552,32 +469,28 @@ Table lesson_assessments {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_lesson_assessments_2']
-    (tenant_id, lesson_id) [unique, name: 'uq_lesson_assessments_3']
-    (tenant_id, instructor_id) [name: 'ix_lesson_assessments_4']
+    (lesson_id) [unique, name: 'uq_lesson_assessments_3']
+    (instructor_id) [name: 'ix_lesson_assessments_4']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table skill_ratings {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   assessment_id bigint [not null]
   skill_id bigint [not null]
   rating "tinyint unsigned" [not null]
   remarks varchar(500) [null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_skill_ratings_2']
-    (tenant_id, assessment_id, skill_id) [unique, name: 'uq_skill_ratings_3']
-    (tenant_id, skill_id) [name: 'ix_skill_ratings_4']
+    (assessment_id, skill_id) [unique, name: 'uq_skill_ratings_3']
+    (skill_id) [name: 'ix_skill_ratings_4']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table practice_tests {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   title varchar(150) [not null]
   category varchar(30) [not null]
   duration_minutes "smallint unsigned" [null]
@@ -585,15 +498,11 @@ Table practice_tests {
   is_active boolean [not null, default: true]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  indexes {
-    (tenant_id, id) [unique, name: 'uq_practice_tests_2']
-  }
   // CHECK constraints: see MySQL dump.
 }
 
 Table questions {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   category varchar(30) [not null]
   question_text text [not null]
   explanation text [null]
@@ -601,47 +510,39 @@ Table questions {
   is_active boolean [not null, default: true]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
-  indexes {
-    (tenant_id, id) [unique, name: 'uq_questions_2']
-  }
   // CHECK constraints: see MySQL dump.
 }
 
 Table question_options {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   question_id bigint [not null]
   option_text varchar(1000) [not null]
   display_order "smallint unsigned" [not null]
   is_correct boolean [not null, default: false]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_question_options_2']
-    (tenant_id, question_id, display_order) [unique, name: 'uq_question_options_3']
-    (tenant_id, id, question_id) [unique, name: 'uq_question_options_4']
+    (question_id, display_order) [unique, name: 'uq_question_options_3']
+    (id, question_id) [unique, name: 'uq_question_options_4']
   }
 }
 
 Table practice_test_questions {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   practice_test_id bigint [not null]
   question_id bigint [not null]
   display_order "smallint unsigned" [not null]
   marks "smallint unsigned" [not null, default: 1]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_practice_test_questions_2']
-    (tenant_id, practice_test_id, question_id) [unique, name: 'uq_practice_test_questions_3']
-    (tenant_id, practice_test_id, display_order) [unique, name: 'uq_practice_test_questions_4']
-    (tenant_id, question_id) [name: 'ix_practice_test_questions_5']
+    (practice_test_id, question_id) [unique, name: 'uq_practice_test_questions_3']
+    (practice_test_id, display_order) [unique, name: 'uq_practice_test_questions_4']
+    (question_id) [name: 'ix_practice_test_questions_5']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table practice_attempts {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   practice_test_id bigint [not null]
   learner_id bigint [not null]
   started_at datetime(3) [not null]
@@ -654,16 +555,14 @@ Table practice_attempts {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_practice_attempts_2']
-    (tenant_id, learner_id, started_at) [name: 'ix_practice_attempts_3']
-    (tenant_id, practice_test_id) [name: 'ix_practice_attempts_4']
+    (learner_id, started_at) [name: 'ix_practice_attempts_3']
+    (practice_test_id) [name: 'ix_practice_attempts_4']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table practice_answers {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   attempt_id bigint [not null]
   question_id bigint [not null]
   selected_option_id bigint [null]
@@ -672,17 +571,15 @@ Table practice_answers {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_practice_answers_2']
-    (tenant_id, attempt_id, question_id) [unique, name: 'uq_practice_answers_3']
-    (tenant_id, question_id) [name: 'ix_practice_answers_4']
-    (tenant_id, selected_option_id, question_id) [name: 'ix_practice_answers_5']
+    (attempt_id, question_id) [unique, name: 'uq_practice_answers_3']
+    (question_id) [name: 'ix_practice_answers_4']
+    (selected_option_id, question_id) [name: 'ix_practice_answers_5']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table licence_records {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   learner_id bigint [not null]
   enrollment_id bigint [not null]
   assigned_staff_id bigint [null]
@@ -698,13 +595,12 @@ Table licence_records {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_licence_records_2']
-    (tenant_id, enrollment_id) [unique, name: 'uq_licence_records_3']
-    (tenant_id, application_reference) [unique, name: 'uq_licence_records_4']
-    (tenant_id, expires_on, status) [name: 'ix_licence_records_5']
-    (tenant_id, learner_id) [name: 'ix_licence_records_6']
-    (tenant_id, enrollment_id, learner_id) [name: 'ix_licence_records_7']
-    (tenant_id, assigned_staff_id) [name: 'ix_licence_records_8']
+    (enrollment_id) [unique, name: 'uq_licence_records_3']
+    (application_reference) [unique, name: 'uq_licence_records_4']
+    (expires_on, status) [name: 'ix_licence_records_5']
+    (learner_id) [name: 'ix_licence_records_6']
+    (enrollment_id, learner_id) [name: 'ix_licence_records_7']
+    (assigned_staff_id) [name: 'ix_licence_records_8']
   }
   Note: 'Administrative simulated records only. Eligibility date follows the challenge; expiry must be confirmed against verified documents.'
   // CHECK constraints: see MySQL dump.
@@ -712,7 +608,6 @@ Table licence_records {
 
 Table rto_tests {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   licence_record_id bigint [not null]
   lesson_id bigint [null]
   attempt_number "smallint unsigned" [not null]
@@ -723,10 +618,9 @@ Table rto_tests {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_rto_tests_2']
-    (tenant_id, licence_record_id, attempt_number) [unique, name: 'uq_rto_tests_3']
-    (tenant_id, lesson_id) [unique, name: 'uq_rto_tests_4']
-    (tenant_id, scheduled_at, result) [name: 'ix_rto_tests_5']
+    (licence_record_id, attempt_number) [unique, name: 'uq_rto_tests_3']
+    (lesson_id) [unique, name: 'uq_rto_tests_4']
+    (scheduled_at, result) [name: 'ix_rto_tests_5']
   }
   Note: 'Demo-only test tracking. Vehicle/instructor assignment is in the linked RTO calendar lesson. Eligibility, dates and authorization need application validation; no RTO integration.'
   // CHECK constraints: see MySQL dump.
@@ -734,7 +628,6 @@ Table rto_tests {
 
 Table breakdowns {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   vehicle_id bigint [not null]
   reported_by bigint [null]
   assigned_mechanic_id bigint [null]
@@ -748,19 +641,17 @@ Table breakdowns {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_breakdowns_2']
-    (tenant_id, id, vehicle_id) [unique, name: 'uq_breakdowns_3']
-    (tenant_id, vehicle_id, reported_at) [name: 'ix_breakdowns_4']
-    (tenant_id, status, reported_at) [name: 'ix_breakdowns_5']
-    (tenant_id, reported_by) [name: 'ix_breakdowns_6']
-    (tenant_id, assigned_mechanic_id) [name: 'ix_breakdowns_7']
+    (id, vehicle_id) [unique, name: 'uq_breakdowns_3']
+    (vehicle_id, reported_at) [name: 'ix_breakdowns_4']
+    (status, reported_at) [name: 'ix_breakdowns_5']
+    (reported_by) [name: 'ix_breakdowns_6']
+    (assigned_mechanic_id) [name: 'ix_breakdowns_7']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table breakdown_affected_lessons {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   breakdown_id bigint [not null]
   lesson_id bigint [not null]
   replacement_vehicle_id bigint [null]
@@ -770,18 +661,16 @@ Table breakdown_affected_lessons {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_breakdown_affected_lessons_2']
-    (tenant_id, breakdown_id, lesson_id) [unique, name: 'uq_breakdown_affected_lessons_3']
-    (tenant_id, lesson_id) [name: 'ix_breakdown_affected_lessons_4']
-    (tenant_id, replacement_vehicle_id) [name: 'ix_breakdown_affected_lessons_5']
-    (tenant_id, replacement_lesson_id) [name: 'ix_breakdown_affected_lessons_6']
+    (breakdown_id, lesson_id) [unique, name: 'uq_breakdown_affected_lessons_3']
+    (lesson_id) [name: 'ix_breakdown_affected_lessons_4']
+    (replacement_vehicle_id) [name: 'ix_breakdown_affected_lessons_5']
+    (replacement_lesson_id) [name: 'ix_breakdown_affected_lessons_6']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table maintenance_jobs {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   vehicle_id bigint [not null]
   breakdown_id bigint [null]
   assigned_mechanic_id bigint [null]
@@ -797,19 +686,17 @@ Table maintenance_jobs {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_maintenance_jobs_2']
-    (tenant_id, id, vehicle_id) [unique, name: 'uq_maintenance_jobs_3']
-    (tenant_id, vehicle_id, status) [name: 'ix_maintenance_jobs_4']
-    (tenant_id, scheduled_at) [name: 'ix_maintenance_jobs_5']
-    (tenant_id, breakdown_id, vehicle_id) [name: 'ix_maintenance_jobs_6']
-    (tenant_id, assigned_mechanic_id) [name: 'ix_maintenance_jobs_7']
+    (id, vehicle_id) [unique, name: 'uq_maintenance_jobs_3']
+    (vehicle_id, status) [name: 'ix_maintenance_jobs_4']
+    (scheduled_at) [name: 'ix_maintenance_jobs_5']
+    (breakdown_id, vehicle_id) [name: 'ix_maintenance_jobs_6']
+    (assigned_mechanic_id) [name: 'ix_maintenance_jobs_7']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table vehicle_usage {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   vehicle_id bigint [not null]
   lesson_id bigint [null]
   instructor_id bigint [null]
@@ -823,12 +710,11 @@ Table vehicle_usage {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_vehicle_usage_2']
-    (tenant_id, id, vehicle_id) [unique, name: 'uq_vehicle_usage_3']
-    (tenant_id, vehicle_id, starts_at, ends_at) [name: 'ix_vehicle_usage_4']
-    (tenant_id, lesson_id) [name: 'ix_vehicle_usage_5']
-    (tenant_id, instructor_id) [name: 'ix_vehicle_usage_6']
-    (tenant_id, learner_id) [name: 'ix_vehicle_usage_7']
+    (id, vehicle_id) [unique, name: 'uq_vehicle_usage_3']
+    (vehicle_id, starts_at, ends_at) [name: 'ix_vehicle_usage_4']
+    (lesson_id) [name: 'ix_vehicle_usage_5']
+    (instructor_id) [name: 'ix_vehicle_usage_6']
+    (learner_id) [name: 'ix_vehicle_usage_7']
   }
   Note: 'Actual usage history supports manual fine investigation; a lesson assignment alone is not proof of who drove.'
   // CHECK constraints: see MySQL dump.
@@ -836,7 +722,6 @@ Table vehicle_usage {
 
 Table traffic_fines {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   vehicle_id bigint [not null]
   vehicle_usage_id bigint [null]
   fine_reference varchar(100) [not null]
@@ -850,19 +735,17 @@ Table traffic_fines {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_traffic_fines_2']
-    (tenant_id, fine_reference) [unique, name: 'uq_traffic_fines_3']
-    (tenant_id, vehicle_id, violation_at) [name: 'ix_traffic_fines_4']
-    (tenant_id, payment_status) [name: 'ix_traffic_fines_5']
-    (tenant_id, vehicle_usage_id, vehicle_id) [name: 'ix_traffic_fines_6']
-    (tenant_id, reviewed_by) [name: 'ix_traffic_fines_7']
+    (fine_reference) [unique, name: 'uq_traffic_fines_3']
+    (vehicle_id, violation_at) [name: 'ix_traffic_fines_4']
+    (payment_status) [name: 'ix_traffic_fines_5']
+    (vehicle_usage_id, vehicle_id) [name: 'ix_traffic_fines_6']
+    (reviewed_by) [name: 'ix_traffic_fines_7']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table invoices {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   learner_id bigint [not null]
   enrollment_id bigint [null]
   invoice_number varchar(50) [not null]
@@ -875,12 +758,11 @@ Table invoices {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_invoices_2']
-    (tenant_id, invoice_number) [unique, name: 'uq_invoices_3']
-    (tenant_id, learner_id, issued_on) [name: 'ix_invoices_4']
-    (tenant_id, status, due_on) [name: 'ix_invoices_5']
-    (tenant_id, enrollment_id, learner_id) [name: 'ix_invoices_6']
-    (tenant_id, issued_by) [name: 'ix_invoices_7']
+    (invoice_number) [unique, name: 'uq_invoices_3']
+    (learner_id, issued_on) [name: 'ix_invoices_4']
+    (status, due_on) [name: 'ix_invoices_5']
+    (enrollment_id, learner_id) [name: 'ix_invoices_6']
+    (issued_by) [name: 'ix_invoices_7']
   }
   Note: 'Payment state and outstanding balance are derived in v_invoice_balances; do not duplicate totals.'
   // CHECK constraints: see MySQL dump.
@@ -888,7 +770,6 @@ Table invoices {
 
 Table invoice_lines {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   invoice_id bigint [not null]
   course_id bigint [null]
   lesson_id bigint [null]
@@ -901,10 +782,9 @@ Table invoice_lines {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_invoice_lines_2']
-    (tenant_id, invoice_id) [name: 'ix_invoice_lines_3']
-    (tenant_id, course_id) [name: 'ix_invoice_lines_4']
-    (tenant_id, lesson_id) [name: 'ix_invoice_lines_5']
+    (invoice_id) [name: 'ix_invoice_lines_3']
+    (course_id) [name: 'ix_invoice_lines_4']
+    (lesson_id) [name: 'ix_invoice_lines_5']
   }
   Note: 'Store net unit price and tax snapshot. Government fees have separate lines. Tax treatment must be verified before issuing real invoices.'
   // CHECK constraints: see MySQL dump.
@@ -912,7 +792,6 @@ Table invoice_lines {
 
 Table invoice_installments {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   invoice_id bigint [not null]
   installment_number "smallint unsigned" [not null]
   due_on date [not null]
@@ -920,17 +799,15 @@ Table invoice_installments {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_invoice_installments_2']
-    (tenant_id, invoice_id, installment_number) [unique, name: 'uq_invoice_installments_3']
-    (tenant_id, id, invoice_id) [unique, name: 'uq_invoice_installments_4']
-    (tenant_id, due_on) [name: 'ix_invoice_installments_5']
+    (invoice_id, installment_number) [unique, name: 'uq_invoice_installments_3']
+    (id, invoice_id) [unique, name: 'uq_invoice_installments_4']
+    (due_on) [name: 'ix_invoice_installments_5']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table payments {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   invoice_id bigint [not null]
   installment_id bigint [null]
   recorded_by bigint [null]
@@ -944,13 +821,12 @@ Table payments {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_payments_2']
-    (tenant_id, idempotency_key) [unique, name: 'uq_payments_3']
-    (tenant_id, payment_method, payment_reference) [unique, name: 'uq_payments_4']
-    (tenant_id, invoice_id, paid_at) [name: 'ix_payments_5']
-    (tenant_id, paid_at, status) [name: 'ix_payments_6']
-    (tenant_id, installment_id, invoice_id) [name: 'ix_payments_7']
-    (tenant_id, recorded_by) [name: 'ix_payments_8']
+    (idempotency_key) [unique, name: 'uq_payments_3']
+    (payment_method, payment_reference) [unique, name: 'uq_payments_4']
+    (invoice_id, paid_at) [name: 'ix_payments_5']
+    (paid_at, status) [name: 'ix_payments_6']
+    (installment_id, invoice_id) [name: 'ix_payments_7']
+    (recorded_by) [name: 'ix_payments_8']
   }
   Note: 'Simulated payments only. Future transaction must lock invoice and verify outstanding balance,.'
   // CHECK constraints: see MySQL dump.
@@ -958,7 +834,6 @@ Table payments {
 
 Table expenses {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   vehicle_id bigint [null]
   maintenance_job_id bigint [null]
   recorded_by bigint [null]
@@ -973,18 +848,16 @@ Table expenses {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_expenses_2']
-    (tenant_id, expense_date, category) [name: 'ix_expenses_3']
-    (tenant_id, vehicle_id, expense_date) [name: 'ix_expenses_4']
-    (tenant_id, maintenance_job_id, vehicle_id) [name: 'ix_expenses_5']
-    (tenant_id, recorded_by) [name: 'ix_expenses_6']
+    (expense_date, category) [name: 'ix_expenses_3']
+    (vehicle_id, expense_date) [name: 'ix_expenses_4']
+    (maintenance_job_id, vehicle_id) [name: 'ix_expenses_5']
+    (recorded_by) [name: 'ix_expenses_6']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table payroll_items {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   instructor_id bigint [not null]
   period_start date [not null]
   period_end date [not null]
@@ -998,10 +871,9 @@ Table payroll_items {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_payroll_items_2']
-    (tenant_id, instructor_id, period_start, period_end) [unique, name: 'uq_payroll_items_3']
-    (tenant_id, expense_id) [unique, name: 'uq_payroll_items_4']
-    (tenant_id, period_start, status) [name: 'ix_payroll_items_5']
+    (instructor_id, period_start, period_end) [unique, name: 'uq_payroll_items_3']
+    (expense_id) [unique, name: 'uq_payroll_items_4']
+    (period_start, status) [name: 'ix_payroll_items_5']
   }
   Note: 'Link settled payroll to one expense to avoid double-counting. Future service validates non-overlapping payroll periods.'
   // CHECK constraints: see MySQL dump.
@@ -1009,7 +881,6 @@ Table payroll_items {
 
 Table notifications {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   user_id bigint [not null]
   category varchar(50) [not null]
   channel varchar(20) [not null, default: 'in_app']
@@ -1024,9 +895,8 @@ Table notifications {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_notifications_2']
-    (tenant_id, user_id, read_at, created_at) [name: 'ix_notifications_3']
-    (tenant_id, status, scheduled_at) [name: 'ix_notifications_4']
+    (user_id, read_at, created_at) [name: 'ix_notifications_3']
+    (status, scheduled_at) [name: 'ix_notifications_4']
   }
   Note: 'Preview-only notifications; no external channel integrations.'
   // CHECK constraints: see MySQL dump.
@@ -1034,7 +904,6 @@ Table notifications {
 
 Table notification_preferences {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   user_id bigint [not null]
   category varchar(50) [not null]
   channel varchar(20) [not null]
@@ -1042,15 +911,13 @@ Table notification_preferences {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_notification_preferences_2']
-    (tenant_id, user_id, category, channel) [unique, name: 'uq_notification_preferences_3']
+    (user_id, category, channel) [unique, name: 'uq_notification_preferences_3']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table feedback {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   learner_id bigint [not null]
   enrollment_id bigint [not null]
   instructor_id bigint [null]
@@ -1060,18 +927,16 @@ Table feedback {
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   updated_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_feedback_2']
-    (tenant_id, enrollment_id) [unique, name: 'uq_feedback_3']
-    (tenant_id, learner_id) [name: 'ix_feedback_4']
-    (tenant_id, enrollment_id, learner_id) [name: 'ix_feedback_5']
-    (tenant_id, instructor_id) [name: 'ix_feedback_6']
+    (enrollment_id) [unique, name: 'uq_feedback_3']
+    (learner_id) [name: 'ix_feedback_4']
+    (enrollment_id, learner_id) [name: 'ix_feedback_5']
+    (instructor_id) [name: 'ix_feedback_6']
   }
   // CHECK constraints: see MySQL dump.
 }
 
 Table activity_logs {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   user_id bigint [null]
   action varchar(100) [not null]
   module varchar(50) [not null]
@@ -1082,17 +947,15 @@ Table activity_logs {
   ip_address varchar(45) [null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_activity_logs_2']
-    (tenant_id, created_at) [name: 'ix_activity_logs_3']
-    (tenant_id, entity_type, entity_id) [name: 'ix_activity_logs_4']
-    (tenant_id, user_id) [name: 'ix_activity_logs_5']
+    (created_at) [name: 'ix_activity_logs_3']
+    (entity_type, entity_id) [name: 'ix_activity_logs_4']
+    (user_id) [name: 'ix_activity_logs_5']
   }
   Note: 'Append-only operational history. Polymorphic entity_id is not a foreign key; preserve via soft deactivation.'
 }
 
 Table audit_logs {
   id bigint [pk, increment, not null]
-  tenant_id bigint [not null]
   user_id bigint [null]
   entity_type varchar(50) [not null]
   entity_id bigint [not null]
@@ -1102,16 +965,14 @@ Table audit_logs {
   reason varchar(255) [null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_audit_logs_2']
-    (tenant_id, entity_type, entity_id) [name: 'ix_audit_logs_3']
-    (tenant_id, user_id) [name: 'ix_audit_logs_4']
+    (entity_type, entity_id) [name: 'ix_audit_logs_3']
+    (user_id) [name: 'ix_audit_logs_4']
   }
   Note: 'Append-only audit history; redact sensitive values; future backend writes audited changes atomically.'
 }
 
 Table system_logs {
   id bigint [pk, increment, not null]
-  tenant_id bigint [null]
   user_id bigint [null]
   level varchar(20) [not null]
   source varchar(100) [not null]
@@ -1121,164 +982,109 @@ Table system_logs {
   metadata json [null]
   created_at datetime(3) [not null, default: `CURRENT_TIMESTAMP(3)`]
   indexes {
-    (tenant_id, id) [unique, name: 'uq_system_logs_2']
     (level, created_at) [name: 'ix_system_logs_3']
-    (tenant_id, user_id) [name: 'ix_system_logs_4']
+    (user_id) [name: 'ix_system_logs_4']
   }
   Note: 'Tenant/user may be null for system events; do not write secrets or sensitive documents.'
   // CHECK constraints: see MySQL dump.
 }
 
-Ref fk_users_1: users.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_roles_1: roles.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_permissions_1: permissions.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_role_permissions_1: role_permissions.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_role_permissions_2: role_permissions.(tenant_id, role_id) > roles.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_role_permissions_3: role_permissions.(tenant_id, permission_id) > permissions.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_user_roles_1: user_roles.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_user_roles_2: user_roles.(tenant_id, user_id) > users.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_user_roles_3: user_roles.(tenant_id, role_id) > roles.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_school_settings_1: school_settings.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_operating_hours_1: operating_hours.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_courses_1: courses.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_course_components_1: course_components.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_course_components_2: course_components.(tenant_id, course_id) > courses.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_instructors_1: instructors.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_instructors_2: instructors.(tenant_id, user_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_instructor_shifts_1: instructor_shifts.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_instructor_shifts_2: instructor_shifts.(tenant_id, instructor_id) > instructors.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_instructor_leaves_1: instructor_leaves.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_instructor_leaves_2: instructor_leaves.(tenant_id, instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_instructor_leaves_3: instructor_leaves.(tenant_id, approved_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_instructor_attendance_1: instructor_attendance.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_instructor_attendance_2: instructor_attendance.(tenant_id, instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_learners_1: learners.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_learners_2: learners.(tenant_id, user_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_learners_3: learners.(tenant_id, preferred_instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_learners_4: learners.(tenant_id, eligibility_verified_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_learner_parent_access_1: learner_parent_access.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_learner_parent_access_2: learner_parent_access.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_learner_parent_access_3: learner_parent_access.(tenant_id, parent_user_id) > users.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_learner_parent_access_4: learner_parent_access.(tenant_id, granted_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_enquiries_1: enquiries.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_enquiries_2: enquiries.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_enquiries_3: enquiries.(tenant_id, interested_course_id) > courses.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_enquiries_4: enquiries.(tenant_id, assigned_staff_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_enquiry_notes_1: enquiry_notes.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_enquiry_notes_2: enquiry_notes.(tenant_id, enquiry_id) > enquiries.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_enquiry_notes_3: enquiry_notes.(tenant_id, author_user_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_enrollments_1: enrollments.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_enrollments_2: enrollments.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_enrollments_3: enrollments.(tenant_id, course_id) > courses.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_enrollments_4: enrollments.(tenant_id, enquiry_id) > enquiries.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_enrollments_5: enrollments.(tenant_id, preferred_instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_learner_documents_1: learner_documents.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_learner_documents_2: learner_documents.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_learner_documents_3: learner_documents.(tenant_id, enrollment_id, learner_id) > enrollments.(tenant_id, id, learner_id) [delete: restrict, update: restrict]
-Ref fk_learner_documents_4: learner_documents.(tenant_id, uploaded_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_learner_documents_5: learner_documents.(tenant_id, verified_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_vehicles_1: vehicles.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_vehicles_2: vehicles.(tenant_id, assigned_instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_vehicle_documents_1: vehicle_documents.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_vehicle_documents_2: vehicle_documents.(tenant_id, vehicle_id) > vehicles.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lessons_1: lessons.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_lessons_2: lessons.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lessons_3: lessons.(tenant_id, enquiry_id) > enquiries.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lessons_4: lessons.(tenant_id, enrollment_id, learner_id) > enrollments.(tenant_id, id, learner_id) [delete: restrict, update: restrict]
-Ref fk_lessons_5: lessons.(tenant_id, instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lessons_6: lessons.(tenant_id, vehicle_id) > vehicles.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lessons_7: lessons.(tenant_id, booked_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lessons_8: lessons.(tenant_id, cancelled_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lessons_9: lessons.(tenant_id, rescheduled_from_id) > lessons.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lesson_credit_entries_1: lesson_credit_entries.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_lesson_credit_entries_2: lesson_credit_entries.(tenant_id, enrollment_id) > enrollments.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lesson_credit_entries_3: lesson_credit_entries.(tenant_id, lesson_id, enrollment_id) > lessons.(tenant_id, id, enrollment_id) [delete: restrict, update: restrict]
-Ref fk_lesson_credit_entries_4: lesson_credit_entries.(tenant_id, created_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_skills_1: skills.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_lesson_assessments_1: lesson_assessments.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_lesson_assessments_2: lesson_assessments.(tenant_id, lesson_id) > lessons.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_lesson_assessments_3: lesson_assessments.(tenant_id, instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_skill_ratings_1: skill_ratings.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_skill_ratings_2: skill_ratings.(tenant_id, assessment_id) > lesson_assessments.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_skill_ratings_3: skill_ratings.(tenant_id, skill_id) > skills.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_practice_tests_1: practice_tests.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_questions_1: questions.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_question_options_1: question_options.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_question_options_2: question_options.(tenant_id, question_id) > questions.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_practice_test_questions_1: practice_test_questions.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_practice_test_questions_2: practice_test_questions.(tenant_id, practice_test_id) > practice_tests.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_practice_test_questions_3: practice_test_questions.(tenant_id, question_id) > questions.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_practice_attempts_1: practice_attempts.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_practice_attempts_2: practice_attempts.(tenant_id, practice_test_id) > practice_tests.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_practice_attempts_3: practice_attempts.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_practice_answers_1: practice_answers.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_practice_answers_2: practice_answers.(tenant_id, attempt_id) > practice_attempts.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_practice_answers_3: practice_answers.(tenant_id, question_id) > questions.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_practice_answers_4: practice_answers.(tenant_id, selected_option_id, question_id) > question_options.(tenant_id, id, question_id) [delete: restrict, update: restrict]
-Ref fk_licence_records_1: licence_records.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_licence_records_2: licence_records.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_licence_records_3: licence_records.(tenant_id, enrollment_id, learner_id) > enrollments.(tenant_id, id, learner_id) [delete: restrict, update: restrict]
-Ref fk_licence_records_4: licence_records.(tenant_id, assigned_staff_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_rto_tests_1: rto_tests.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_rto_tests_2: rto_tests.(tenant_id, licence_record_id) > licence_records.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_rto_tests_3: rto_tests.(tenant_id, lesson_id) > lessons.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_breakdowns_1: breakdowns.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_breakdowns_2: breakdowns.(tenant_id, vehicle_id) > vehicles.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_breakdowns_3: breakdowns.(tenant_id, reported_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_breakdowns_4: breakdowns.(tenant_id, assigned_mechanic_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_breakdown_affected_lessons_1: breakdown_affected_lessons.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_breakdown_affected_lessons_2: breakdown_affected_lessons.(tenant_id, breakdown_id) > breakdowns.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_breakdown_affected_lessons_3: breakdown_affected_lessons.(tenant_id, lesson_id) > lessons.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_breakdown_affected_lessons_4: breakdown_affected_lessons.(tenant_id, replacement_vehicle_id) > vehicles.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_breakdown_affected_lessons_5: breakdown_affected_lessons.(tenant_id, replacement_lesson_id) > lessons.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_maintenance_jobs_1: maintenance_jobs.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_maintenance_jobs_2: maintenance_jobs.(tenant_id, vehicle_id) > vehicles.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_maintenance_jobs_3: maintenance_jobs.(tenant_id, breakdown_id, vehicle_id) > breakdowns.(tenant_id, id, vehicle_id) [delete: restrict, update: restrict]
-Ref fk_maintenance_jobs_4: maintenance_jobs.(tenant_id, assigned_mechanic_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_vehicle_usage_1: vehicle_usage.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_vehicle_usage_2: vehicle_usage.(tenant_id, vehicle_id) > vehicles.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_vehicle_usage_3: vehicle_usage.(tenant_id, lesson_id) > lessons.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_vehicle_usage_4: vehicle_usage.(tenant_id, instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_vehicle_usage_5: vehicle_usage.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_traffic_fines_1: traffic_fines.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_traffic_fines_2: traffic_fines.(tenant_id, vehicle_id) > vehicles.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_traffic_fines_3: traffic_fines.(tenant_id, vehicle_usage_id, vehicle_id) > vehicle_usage.(tenant_id, id, vehicle_id) [delete: restrict, update: restrict]
-Ref fk_traffic_fines_4: traffic_fines.(tenant_id, reviewed_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_invoices_1: invoices.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_invoices_2: invoices.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_invoices_3: invoices.(tenant_id, enrollment_id, learner_id) > enrollments.(tenant_id, id, learner_id) [delete: restrict, update: restrict]
-Ref fk_invoices_4: invoices.(tenant_id, issued_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_invoice_lines_1: invoice_lines.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_invoice_lines_2: invoice_lines.(tenant_id, invoice_id) > invoices.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_invoice_lines_3: invoice_lines.(tenant_id, course_id) > courses.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_invoice_lines_4: invoice_lines.(tenant_id, lesson_id) > lessons.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_invoice_installments_1: invoice_installments.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_invoice_installments_2: invoice_installments.(tenant_id, invoice_id) > invoices.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_payments_1: payments.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_payments_2: payments.(tenant_id, invoice_id) > invoices.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_payments_3: payments.(tenant_id, installment_id, invoice_id) > invoice_installments.(tenant_id, id, invoice_id) [delete: restrict, update: restrict]
-Ref fk_payments_4: payments.(tenant_id, recorded_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_expenses_1: expenses.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_expenses_2: expenses.(tenant_id, vehicle_id) > vehicles.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_expenses_3: expenses.(tenant_id, maintenance_job_id, vehicle_id) > maintenance_jobs.(tenant_id, id, vehicle_id) [delete: restrict, update: restrict]
-Ref fk_expenses_4: expenses.(tenant_id, recorded_by) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_payroll_items_1: payroll_items.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_payroll_items_2: payroll_items.(tenant_id, instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_payroll_items_3: payroll_items.(tenant_id, expense_id) > expenses.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_notifications_1: notifications.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_notifications_2: notifications.(tenant_id, user_id) > users.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_notification_preferences_1: notification_preferences.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_notification_preferences_2: notification_preferences.(tenant_id, user_id) > users.(tenant_id, id) [delete: cascade, update: restrict]
-Ref fk_feedback_1: feedback.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_feedback_2: feedback.(tenant_id, learner_id) > learners.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_feedback_3: feedback.(tenant_id, enrollment_id, learner_id) > enrollments.(tenant_id, id, learner_id) [delete: restrict, update: restrict]
-Ref fk_feedback_4: feedback.(tenant_id, instructor_id) > instructors.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_activity_logs_1: activity_logs.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_activity_logs_2: activity_logs.(tenant_id, user_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_audit_logs_1: audit_logs.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_audit_logs_2: audit_logs.(tenant_id, user_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
-Ref fk_system_logs_1: system_logs.tenant_id > tenants.id [delete: restrict, update: restrict]
-Ref fk_system_logs_2: system_logs.(tenant_id, user_id) > users.(tenant_id, id) [delete: restrict, update: restrict]
+Ref fk_role_permissions_2: role_permissions.(role_id) > roles.(id) [delete: cascade, update: restrict]
+Ref fk_role_permissions_3: role_permissions.(permission_id) > permissions.(id) [delete: cascade, update: restrict]
+Ref fk_user_roles_2: user_roles.(user_id) > users.(id) [delete: cascade, update: restrict]
+Ref fk_user_roles_3: user_roles.(role_id) > roles.(id) [delete: cascade, update: restrict]
+Ref fk_course_components_2: course_components.(course_id) > courses.(id) [delete: cascade, update: restrict]
+Ref fk_instructors_2: instructors.(user_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_instructor_shifts_2: instructor_shifts.(instructor_id) > instructors.(id) [delete: cascade, update: restrict]
+Ref fk_instructor_leaves_2: instructor_leaves.(instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_instructor_leaves_3: instructor_leaves.(approved_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_instructor_attendance_2: instructor_attendance.(instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_learners_2: learners.(user_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_learners_3: learners.(preferred_instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_learners_4: learners.(eligibility_verified_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_enquiries_2: enquiries.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_enquiries_3: enquiries.(interested_course_id) > courses.(id) [delete: restrict, update: restrict]
+Ref fk_enquiries_4: enquiries.(assigned_staff_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_enquiry_notes_2: enquiry_notes.(enquiry_id) > enquiries.(id) [delete: cascade, update: restrict]
+Ref fk_enquiry_notes_3: enquiry_notes.(author_user_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_enrollments_2: enrollments.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_enrollments_3: enrollments.(course_id) > courses.(id) [delete: restrict, update: restrict]
+Ref fk_enrollments_4: enrollments.(enquiry_id) > enquiries.(id) [delete: restrict, update: restrict]
+Ref fk_enrollments_5: enrollments.(preferred_instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_learner_documents_2: learner_documents.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_learner_documents_3: learner_documents.(enrollment_id, learner_id) > enrollments.(id, learner_id) [delete: restrict, update: restrict]
+Ref fk_learner_documents_4: learner_documents.(uploaded_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_learner_documents_5: learner_documents.(verified_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_vehicles_2: vehicles.(assigned_instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_vehicle_documents_2: vehicle_documents.(vehicle_id) > vehicles.(id) [delete: restrict, update: restrict]
+Ref fk_lessons_2: lessons.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_lessons_3: lessons.(enquiry_id) > enquiries.(id) [delete: restrict, update: restrict]
+Ref fk_lessons_4: lessons.(enrollment_id, learner_id) > enrollments.(id, learner_id) [delete: restrict, update: restrict]
+Ref fk_lessons_5: lessons.(instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_lessons_6: lessons.(vehicle_id) > vehicles.(id) [delete: restrict, update: restrict]
+Ref fk_lessons_7: lessons.(booked_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_lessons_8: lessons.(cancelled_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_lessons_9: lessons.(rescheduled_from_id) > lessons.(id) [delete: restrict, update: restrict]
+Ref fk_lesson_credit_entries_2: lesson_credit_entries.(enrollment_id) > enrollments.(id) [delete: restrict, update: restrict]
+Ref fk_lesson_credit_entries_3: lesson_credit_entries.(lesson_id, enrollment_id) > lessons.(id, enrollment_id) [delete: restrict, update: restrict]
+Ref fk_lesson_credit_entries_4: lesson_credit_entries.(created_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_lesson_assessments_2: lesson_assessments.(lesson_id) > lessons.(id) [delete: restrict, update: restrict]
+Ref fk_lesson_assessments_3: lesson_assessments.(instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_skill_ratings_2: skill_ratings.(assessment_id) > lesson_assessments.(id) [delete: cascade, update: restrict]
+Ref fk_skill_ratings_3: skill_ratings.(skill_id) > skills.(id) [delete: restrict, update: restrict]
+Ref fk_question_options_2: question_options.(question_id) > questions.(id) [delete: cascade, update: restrict]
+Ref fk_practice_test_questions_2: practice_test_questions.(practice_test_id) > practice_tests.(id) [delete: cascade, update: restrict]
+Ref fk_practice_test_questions_3: practice_test_questions.(question_id) > questions.(id) [delete: restrict, update: restrict]
+Ref fk_practice_attempts_2: practice_attempts.(practice_test_id) > practice_tests.(id) [delete: restrict, update: restrict]
+Ref fk_practice_attempts_3: practice_attempts.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_practice_answers_2: practice_answers.(attempt_id) > practice_attempts.(id) [delete: cascade, update: restrict]
+Ref fk_practice_answers_3: practice_answers.(question_id) > questions.(id) [delete: restrict, update: restrict]
+Ref fk_practice_answers_4: practice_answers.(selected_option_id, question_id) > question_options.(id, question_id) [delete: restrict, update: restrict]
+Ref fk_licence_records_2: licence_records.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_licence_records_3: licence_records.(enrollment_id, learner_id) > enrollments.(id, learner_id) [delete: restrict, update: restrict]
+Ref fk_licence_records_4: licence_records.(assigned_staff_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_rto_tests_2: rto_tests.(licence_record_id) > licence_records.(id) [delete: restrict, update: restrict]
+Ref fk_rto_tests_3: rto_tests.(lesson_id) > lessons.(id) [delete: restrict, update: restrict]
+Ref fk_breakdowns_2: breakdowns.(vehicle_id) > vehicles.(id) [delete: restrict, update: restrict]
+Ref fk_breakdowns_3: breakdowns.(reported_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_breakdowns_4: breakdowns.(assigned_mechanic_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_breakdown_affected_lessons_2: breakdown_affected_lessons.(breakdown_id) > breakdowns.(id) [delete: restrict, update: restrict]
+Ref fk_breakdown_affected_lessons_3: breakdown_affected_lessons.(lesson_id) > lessons.(id) [delete: restrict, update: restrict]
+Ref fk_breakdown_affected_lessons_4: breakdown_affected_lessons.(replacement_vehicle_id) > vehicles.(id) [delete: restrict, update: restrict]
+Ref fk_breakdown_affected_lessons_5: breakdown_affected_lessons.(replacement_lesson_id) > lessons.(id) [delete: restrict, update: restrict]
+Ref fk_maintenance_jobs_2: maintenance_jobs.(vehicle_id) > vehicles.(id) [delete: restrict, update: restrict]
+Ref fk_maintenance_jobs_3: maintenance_jobs.(breakdown_id, vehicle_id) > breakdowns.(id, vehicle_id) [delete: restrict, update: restrict]
+Ref fk_maintenance_jobs_4: maintenance_jobs.(assigned_mechanic_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_vehicle_usage_2: vehicle_usage.(vehicle_id) > vehicles.(id) [delete: restrict, update: restrict]
+Ref fk_vehicle_usage_3: vehicle_usage.(lesson_id) > lessons.(id) [delete: restrict, update: restrict]
+Ref fk_vehicle_usage_4: vehicle_usage.(instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_vehicle_usage_5: vehicle_usage.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_traffic_fines_2: traffic_fines.(vehicle_id) > vehicles.(id) [delete: restrict, update: restrict]
+Ref fk_traffic_fines_3: traffic_fines.(vehicle_usage_id, vehicle_id) > vehicle_usage.(id, vehicle_id) [delete: restrict, update: restrict]
+Ref fk_traffic_fines_4: traffic_fines.(reviewed_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_invoices_2: invoices.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_invoices_3: invoices.(enrollment_id, learner_id) > enrollments.(id, learner_id) [delete: restrict, update: restrict]
+Ref fk_invoices_4: invoices.(issued_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_invoice_lines_2: invoice_lines.(invoice_id) > invoices.(id) [delete: restrict, update: restrict]
+Ref fk_invoice_lines_3: invoice_lines.(course_id) > courses.(id) [delete: restrict, update: restrict]
+Ref fk_invoice_lines_4: invoice_lines.(lesson_id) > lessons.(id) [delete: restrict, update: restrict]
+Ref fk_invoice_installments_2: invoice_installments.(invoice_id) > invoices.(id) [delete: restrict, update: restrict]
+Ref fk_payments_2: payments.(invoice_id) > invoices.(id) [delete: restrict, update: restrict]
+Ref fk_payments_3: payments.(installment_id, invoice_id) > invoice_installments.(id, invoice_id) [delete: restrict, update: restrict]
+Ref fk_payments_4: payments.(recorded_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_expenses_2: expenses.(vehicle_id) > vehicles.(id) [delete: restrict, update: restrict]
+Ref fk_expenses_3: expenses.(maintenance_job_id, vehicle_id) > maintenance_jobs.(id, vehicle_id) [delete: restrict, update: restrict]
+Ref fk_expenses_4: expenses.(recorded_by) > users.(id) [delete: restrict, update: restrict]
+Ref fk_payroll_items_2: payroll_items.(instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_payroll_items_3: payroll_items.(expense_id) > expenses.(id) [delete: restrict, update: restrict]
+Ref fk_notifications_2: notifications.(user_id) > users.(id) [delete: cascade, update: restrict]
+Ref fk_notification_preferences_2: notification_preferences.(user_id) > users.(id) [delete: cascade, update: restrict]
+Ref fk_feedback_2: feedback.(learner_id) > learners.(id) [delete: restrict, update: restrict]
+Ref fk_feedback_3: feedback.(enrollment_id, learner_id) > enrollments.(id, learner_id) [delete: restrict, update: restrict]
+Ref fk_feedback_4: feedback.(instructor_id) > instructors.(id) [delete: restrict, update: restrict]
+Ref fk_activity_logs_2: activity_logs.(user_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_audit_logs_2: audit_logs.(user_id) > users.(id) [delete: restrict, update: restrict]
+Ref fk_system_logs_2: system_logs.(user_id) > users.(id) [delete: restrict, update: restrict]
 
 TableGroup Identity {
   tenants
@@ -1306,7 +1112,6 @@ TableGroup People {
   instructor_leaves
   instructor_attendance
   learners
-  learner_parent_access
 }
 
 TableGroup Fleet {

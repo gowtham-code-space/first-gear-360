@@ -11,7 +11,7 @@ test('reporting boundaries follow both India time and daylight-saving changes', 
 });
 
 test('report activity rejects reversed dates before querying and powerless dashboards return no queues', async () => {
-  const actor = { tenantId: 0n, userId: 0n, timezone: 'Asia/Kolkata', permissions: new Set() };
+  const actor = { userId: 0n, timezone: 'Asia/Kolkata', permissions: new Set() };
   await assert.rejects(getReportActivity(actor, { from: '2026-02-01', to: '2026-01-01' }), { statusCode: 400 });
   const result = await getDashboardOverview(actor);
   assert.deepEqual(Object.keys(result), ['date', 'timezone']);
@@ -20,8 +20,8 @@ test('report activity rejects reversed dates before querying and powerless dashb
 test('TiDB serves dashboard queues by role and date-filtered reports', {
   skip: process.env.RUN_TIDB_TESTS !== 'true',
 }, async () => {
-  const tenant = await one(prisma, sql`SELECT id, timezone FROM tenants WHERE slug = 'firstgear-demo'`);
-  const actor = { tenantId: tenant.id, userId: 0n, timezone: tenant.timezone };
+  const tenant = await one(prisma, sql`SELECT id, timezone FROM school_settings WHERE id = 1`);
+  const actor = { userId: 0n, timezone: tenant.timezone };
   const staff = await getDashboardOverview({
     ...actor, permissions: new Set(['admissions.manage', 'licence.manage', 'finance.manage', 'calendar.manage']),
   });

@@ -1,10 +1,7 @@
 -- FirstGear 360 | MySQL 8.0.16+ / InnoDB / utf8mb4
--- Fresh-schema SQL dump. No DROP statements and no FOREIGN_KEY_CHECKS bypass.
--- Only fictional tenant/course/fleet fixtures; no real accounts, personal documents or transactions.
+-- Single-school SQL dump. No DROP statements and no FOREIGN_KEY_CHECKS bypass.
 -- No backend connection, external integrations, triggers, or application credentials.
--- Cross-tenant references are enforced by composite foreign keys.
 -- CASCADE only for dependent rows. RESTRICT protects history; use deactivation/archiving.
--- Timestamps use DATETIME(3); store UTC in application, interpret operating hours in tenant timezone.
 -- Future backend must enforce authorization, adult eligibility, booking overlaps and monetary/credit transactions.
 -- Views calculate credit and payment balances; they do not independently enforce business transactions.
 CREATE DATABASE IF NOT EXISTS `firstgear360` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
@@ -12,26 +9,9 @@ USE `firstgear360`;
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
 
--- One school per tenant. Demo fixtures only.
-CREATE TABLE `tenants` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `name` VARCHAR(150) NOT NULL,
-  `slug` VARCHAR(80) NOT NULL,
-  `city` VARCHAR(100) NOT NULL,
-  `timezone` VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata',
-  `currency` CHAR(3) NOT NULL DEFAULT 'INR',
-  `is_demo` BOOLEAN NOT NULL DEFAULT TRUE,
-  `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
-  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_tenants_2` (`slug`)
-) ENGINE=InnoDB;
-
 -- Store hashes only; deactivate rather than deleting users with history.
 CREATE TABLE `users` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `full_name` VARCHAR(150) NOT NULL,
   `email` VARCHAR(254) NOT NULL,
   `phone` VARCHAR(25) NULL,
@@ -41,71 +21,61 @@ CREATE TABLE `users` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_users_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_users_3` (`tenant_id`, `email`),
-  CONSTRAINT `fk_users_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`)
+  UNIQUE KEY `uq_users_3` (`email`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `roles` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `code` VARCHAR(40) NOT NULL,
   `name` VARCHAR(100) NOT NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_roles_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_roles_3` (`tenant_id`, `code`),
-  CONSTRAINT `fk_roles_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`)
+  UNIQUE KEY `uq_roles_3` (`code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `permissions` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `code` VARCHAR(100) NOT NULL,
   `module` VARCHAR(50) NOT NULL,
   `description` VARCHAR(255) NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_permissions_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_permissions_3` (`tenant_id`, `code`),
-  CONSTRAINT `fk_permissions_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`)
+  UNIQUE KEY `uq_permissions_3` (`code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `role_permissions` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `role_id` BIGINT NOT NULL,
   `permission_id` BIGINT NOT NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_role_permissions_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_role_permissions_3` (`tenant_id`, `role_id`, `permission_id`),
-  KEY `ix_role_permissions_4` (`tenant_id`, `permission_id`),
-  CONSTRAINT `fk_role_permissions_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_role_permissions_2` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `roles` (`tenant_id`, `id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_role_permissions_3` FOREIGN KEY (`tenant_id`, `permission_id`) REFERENCES `permissions` (`tenant_id`, `id`) ON DELETE CASCADE
+  UNIQUE KEY `uq_role_permissions_3` (`role_id`, `permission_id`),
+  KEY `ix_role_permissions_4` (`permission_id`),
+  CONSTRAINT `fk_role_permissions_2` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_role_permissions_3` FOREIGN KEY (`permission_id`) REFERENCES `permissions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE `user_roles` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `user_id` BIGINT NOT NULL,
   `role_id` BIGINT NOT NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_user_roles_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_user_roles_3` (`tenant_id`, `user_id`, `role_id`),
-  KEY `ix_user_roles_4` (`tenant_id`, `role_id`),
-  CONSTRAINT `fk_user_roles_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_user_roles_2` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `users` (`tenant_id`, `id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_user_roles_3` FOREIGN KEY (`tenant_id`, `role_id`) REFERENCES `roles` (`tenant_id`, `id`) ON DELETE CASCADE
+  UNIQUE KEY `uq_user_roles_3` (`user_id`, `role_id`),
+  KEY `ix_user_roles_4` (`role_id`),
+  CONSTRAINT `fk_user_roles_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_user_roles_3` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE `school_settings` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
+  `id` BIGINT NOT NULL DEFAULT 1,
+  `school_name` VARCHAR(150) NOT NULL,
+  `city` VARCHAR(100) NOT NULL,
+  `timezone` VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata',
+  `currency` CHAR(3) NOT NULL DEFAULT 'INR',
+  `is_demo` BOOLEAN NOT NULL DEFAULT TRUE,
   `school_address` VARCHAR(500) NULL,
   `contact_phone` VARCHAR(25) NULL,
   `cancellation_notice_minutes` SMALLINT UNSIGNED NOT NULL DEFAULT 180,
@@ -117,9 +87,7 @@ CREATE TABLE `school_settings` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_school_settings_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_school_settings_3` (`tenant_id`),
-  CONSTRAINT `fk_school_settings_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
+  CONSTRAINT `ck_school_settings_singleton` CHECK (id = 1),
   CONSTRAINT `ck_school_settings_1` CHECK (cancellation_notice_minutes >= 0),
   CONSTRAINT `ck_school_settings_2` CHECK (default_extra_lesson_price >= 0),
   CONSTRAINT `ck_school_settings_3` CHECK (gst_rate BETWEEN 0 AND 100),
@@ -129,7 +97,6 @@ CREATE TABLE `school_settings` (
 
 CREATE TABLE `operating_hours` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `weekday` TINYINT UNSIGNED NOT NULL,
   `opens_at` TIME NOT NULL,
   `closes_at` TIME NOT NULL,
@@ -137,16 +104,13 @@ CREATE TABLE `operating_hours` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_operating_hours_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_operating_hours_3` (`tenant_id`, `weekday`),
-  CONSTRAINT `fk_operating_hours_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
+  UNIQUE KEY `uq_operating_hours_3` (`weekday`),
   CONSTRAINT `ck_operating_hours_1` CHECK (weekday BETWEEN 1 AND 7),
   CONSTRAINT `ck_operating_hours_2` CHECK (opens_at < closes_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `courses` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `code` VARCHAR(40) NOT NULL,
   `name` VARCHAR(120) NOT NULL,
   `vehicle_type` VARCHAR(20) NOT NULL,
@@ -161,9 +125,7 @@ CREATE TABLE `courses` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_courses_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_courses_3` (`tenant_id`, `code`),
-  CONSTRAINT `fk_courses_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
+  UNIQUE KEY `uq_courses_3` (`code`),
   CONSTRAINT `ck_courses_1` CHECK (base_price >= 0),
   CONSTRAINT `ck_courses_2` CHECK (lesson_duration_minutes > 0),
   CONSTRAINT `ck_courses_3` CHECK (vehicle_type IN ('car', 'scooter')),
@@ -172,7 +134,6 @@ CREATE TABLE `courses` (
 
 CREATE TABLE `course_components` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `course_id` BIGINT NOT NULL,
   `component_type` VARCHAR(30) NOT NULL,
   `name` VARCHAR(150) NOT NULL,
@@ -180,10 +141,8 @@ CREATE TABLE `course_components` (
   `duration_minutes` SMALLINT UNSIGNED NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_course_components_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_course_components_3` (`tenant_id`, `course_id`, `component_type`),
-  CONSTRAINT `fk_course_components_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_course_components_2` FOREIGN KEY (`tenant_id`, `course_id`) REFERENCES `courses` (`tenant_id`, `id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_course_components_3` (`course_id`, `component_type`),
+  CONSTRAINT `fk_course_components_2` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ck_course_components_1` CHECK (component_type IN ('practical', 'theory', 'road_signs', 'simulator', 'home_pickup', 'licence_assistance', 'test_vehicle')),
   CONSTRAINT `ck_course_components_2` CHECK (quantity > 0),
   CONSTRAINT `ck_course_components_3` CHECK (duration_minutes > 0)
@@ -191,7 +150,6 @@ CREATE TABLE `course_components` (
 
 CREATE TABLE `instructors` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `user_id` BIGINT NULL,
   `employee_code` VARCHAR(40) NOT NULL,
   `full_name` VARCHAR(150) NOT NULL,
@@ -206,19 +164,16 @@ CREATE TABLE `instructors` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_instructors_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_instructors_3` (`tenant_id`, `employee_code`),
-  UNIQUE KEY `uq_instructors_4` (`tenant_id`, `user_id`),
-  KEY `ix_instructors_5` (`tenant_id`, `status`),
-  CONSTRAINT `fk_instructors_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_instructors_2` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_instructors_3` (`employee_code`),
+  UNIQUE KEY `uq_instructors_4` (`user_id`),
+  KEY `ix_instructors_5` (`status`),
+  CONSTRAINT `fk_instructors_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_instructors_1` CHECK (hourly_rate >= 0),
   CONSTRAINT `ck_instructors_2` CHECK (status IN ('active', 'inactive', 'on_leave'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `instructor_shifts` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `instructor_id` BIGINT NOT NULL,
   `weekday` TINYINT UNSIGNED NOT NULL,
   `shift_name` VARCHAR(40) NOT NULL,
@@ -229,10 +184,8 @@ CREATE TABLE `instructor_shifts` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_instructor_shifts_2` (`tenant_id`, `id`),
-  KEY `ix_instructor_shifts_3` (`tenant_id`, `instructor_id`, `weekday`, `effective_from`),
-  CONSTRAINT `fk_instructor_shifts_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_instructor_shifts_2` FOREIGN KEY (`tenant_id`, `instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`) ON DELETE CASCADE,
+  KEY `ix_instructor_shifts_3` (`instructor_id`, `weekday`, `effective_from`),
+  CONSTRAINT `fk_instructor_shifts_2` FOREIGN KEY (`instructor_id`) REFERENCES `instructors` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ck_instructor_shifts_1` CHECK (weekday BETWEEN 1 AND 7),
   CONSTRAINT `ck_instructor_shifts_2` CHECK (starts_at < ends_at),
   CONSTRAINT `ck_instructor_shifts_3` CHECK (effective_until IS NULL OR effective_until >= effective_from)
@@ -240,7 +193,6 @@ CREATE TABLE `instructor_shifts` (
 
 CREATE TABLE `instructor_leaves` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `instructor_id` BIGINT NOT NULL,
   `starts_at` DATETIME(3) NOT NULL,
   `ends_at` DATETIME(3) NOT NULL,
@@ -250,19 +202,16 @@ CREATE TABLE `instructor_leaves` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_instructor_leaves_2` (`tenant_id`, `id`),
-  KEY `ix_instructor_leaves_3` (`tenant_id`, `instructor_id`, `starts_at`, `ends_at`),
-  KEY `ix_instructor_leaves_4` (`tenant_id`, `approved_by`),
-  CONSTRAINT `fk_instructor_leaves_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_instructor_leaves_2` FOREIGN KEY (`tenant_id`, `instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
-  CONSTRAINT `fk_instructor_leaves_3` FOREIGN KEY (`tenant_id`, `approved_by`) REFERENCES `users` (`tenant_id`, `id`),
+  KEY `ix_instructor_leaves_3` (`instructor_id`, `starts_at`, `ends_at`),
+  KEY `ix_instructor_leaves_4` (`approved_by`),
+  CONSTRAINT `fk_instructor_leaves_2` FOREIGN KEY (`instructor_id`) REFERENCES `instructors` (`id`),
+  CONSTRAINT `fk_instructor_leaves_3` FOREIGN KEY (`approved_by`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_instructor_leaves_1` CHECK (starts_at < ends_at),
   CONSTRAINT `ck_instructor_leaves_2` CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `instructor_attendance` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `instructor_id` BIGINT NOT NULL,
   `attendance_date` DATE NOT NULL,
   `check_in_at` DATETIME(3) NULL,
@@ -271,10 +220,8 @@ CREATE TABLE `instructor_attendance` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_instructor_attendance_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_instructor_attendance_3` (`tenant_id`, `instructor_id`, `attendance_date`),
-  CONSTRAINT `fk_instructor_attendance_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_instructor_attendance_2` FOREIGN KEY (`tenant_id`, `instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_instructor_attendance_3` (`instructor_id`, `attendance_date`),
+  CONSTRAINT `fk_instructor_attendance_2` FOREIGN KEY (`instructor_id`) REFERENCES `instructors` (`id`),
   CONSTRAINT `ck_instructor_attendance_1` CHECK (check_out_at IS NULL OR (check_in_at IS NOT NULL AND check_out_at >= check_in_at)),
   CONSTRAINT `ck_instructor_attendance_2` CHECK (status IN ('present', 'absent', 'leave', 'holiday'))
 ) ENGINE=InnoDB;
@@ -282,7 +229,6 @@ CREATE TABLE `instructor_attendance` (
 -- Prototype eligibility is restricted to documented adult learners; no live verification or access.
 CREATE TABLE `learners` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `user_id` BIGINT NULL,
   `learner_code` VARCHAR(40) NOT NULL,
   `full_name` VARCHAR(150) NOT NULL,
@@ -303,50 +249,23 @@ CREATE TABLE `learners` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_learners_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_learners_3` (`tenant_id`, `learner_code`),
-  UNIQUE KEY `uq_learners_4` (`tenant_id`, `user_id`),
-  KEY `ix_learners_5` (`tenant_id`, `full_name`),
-  KEY `ix_learners_6` (`tenant_id`, `phone`),
-  KEY `ix_learners_7` (`tenant_id`, `status`),
-  KEY `ix_learners_8` (`tenant_id`, `preferred_instructor_id`),
-  KEY `ix_learners_9` (`tenant_id`, `eligibility_verified_by`),
-  CONSTRAINT `fk_learners_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_learners_2` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `users` (`tenant_id`, `id`),
-  CONSTRAINT `fk_learners_3` FOREIGN KEY (`tenant_id`, `preferred_instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
-  CONSTRAINT `fk_learners_4` FOREIGN KEY (`tenant_id`, `eligibility_verified_by`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_learners_3` (`learner_code`),
+  UNIQUE KEY `uq_learners_4` (`user_id`),
+  KEY `ix_learners_5` (`full_name`),
+  KEY `ix_learners_6` (`phone`),
+  KEY `ix_learners_7` (`status`),
+  KEY `ix_learners_8` (`preferred_instructor_id`),
+  KEY `ix_learners_9` (`eligibility_verified_by`),
+  CONSTRAINT `fk_learners_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_learners_3` FOREIGN KEY (`preferred_instructor_id`) REFERENCES `instructors` (`id`),
+  CONSTRAINT `fk_learners_4` FOREIGN KEY (`eligibility_verified_by`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_learners_1` CHECK (status IN ('active', 'inactive', 'archived')),
   CONSTRAINT `ck_learners_2` CHECK (eligibility_status IN ('pending', 'verified', 'ineligible')),
   CONSTRAINT `ck_learners_3` CHECK (eligibility_status <> 'verified' OR (dob IS NOT NULL AND eligibility_verified_at IS NOT NULL AND eligibility_verified_by IS NOT NULL AND TIMESTAMPDIFF(YEAR,dob,DATE(eligibility_verified_at)) >= 18))
 ) ENGINE=InnoDB;
 
-CREATE TABLE `learner_parent_access` (
-  `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
-  `learner_id` BIGINT NOT NULL,
-  `parent_user_id` BIGINT NOT NULL,
-  `can_view_progress` BOOLEAN NOT NULL DEFAULT TRUE,
-  `can_view_fees` BOOLEAN NOT NULL DEFAULT FALSE,
-  `granted_by` BIGINT NOT NULL,
-  `granted_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `revoked_at` DATETIME(3) NULL,
-  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_learner_parent_access_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_learner_parent_access_3` (`tenant_id`, `learner_id`, `parent_user_id`),
-  KEY `ix_learner_parent_access_4` (`tenant_id`, `parent_user_id`),
-  KEY `ix_learner_parent_access_5` (`tenant_id`, `granted_by`),
-  CONSTRAINT `fk_learner_parent_access_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_learner_parent_access_2` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_learner_parent_access_3` FOREIGN KEY (`tenant_id`, `parent_user_id`) REFERENCES `users` (`tenant_id`, `id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_learner_parent_access_4` FOREIGN KEY (`tenant_id`, `granted_by`) REFERENCES `users` (`tenant_id`, `id`),
-  CONSTRAINT `ck_learner_parent_access_1` CHECK (revoked_at IS NULL OR revoked_at >= granted_at)
-) ENGINE=InnoDB;
-
 CREATE TABLE `enquiries` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `learner_id` BIGINT NULL,
   `full_name` VARCHAR(150) NOT NULL,
   `phone` VARCHAR(25) NOT NULL,
@@ -362,41 +281,35 @@ CREATE TABLE `enquiries` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_enquiries_2` (`tenant_id`, `id`),
-  KEY `ix_enquiries_3` (`tenant_id`, `status`, `created_at`),
-  KEY `ix_enquiries_4` (`tenant_id`, `phone`),
-  KEY `ix_enquiries_5` (`tenant_id`, `next_followup_at`),
-  KEY `ix_enquiries_6` (`tenant_id`, `learner_id`),
-  KEY `ix_enquiries_7` (`tenant_id`, `interested_course_id`),
-  KEY `ix_enquiries_8` (`tenant_id`, `assigned_staff_id`),
-  CONSTRAINT `fk_enquiries_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_enquiries_2` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
-  CONSTRAINT `fk_enquiries_3` FOREIGN KEY (`tenant_id`, `interested_course_id`) REFERENCES `courses` (`tenant_id`, `id`),
-  CONSTRAINT `fk_enquiries_4` FOREIGN KEY (`tenant_id`, `assigned_staff_id`) REFERENCES `users` (`tenant_id`, `id`),
+  KEY `ix_enquiries_3` (`status`, `created_at`),
+  KEY `ix_enquiries_4` (`phone`),
+  KEY `ix_enquiries_5` (`next_followup_at`),
+  KEY `ix_enquiries_6` (`learner_id`),
+  KEY `ix_enquiries_7` (`interested_course_id`),
+  KEY `ix_enquiries_8` (`assigned_staff_id`),
+  CONSTRAINT `fk_enquiries_2` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
+  CONSTRAINT `fk_enquiries_3` FOREIGN KEY (`interested_course_id`) REFERENCES `courses` (`id`),
+  CONSTRAINT `fk_enquiries_4` FOREIGN KEY (`assigned_staff_id`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_enquiries_1` CHECK (source IN ('phone', 'whatsapp', 'walk_in', 'online')),
   CONSTRAINT `ck_enquiries_2` CHECK (status IN ('new', 'contacted', 'trial_scheduled', 'trial_completed', 'interested', 'enrolled', 'not_interested'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `enquiry_notes` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `enquiry_id` BIGINT NOT NULL,
   `author_user_id` BIGINT NULL,
   `note` TEXT NOT NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_enquiry_notes_2` (`tenant_id`, `id`),
-  KEY `ix_enquiry_notes_3` (`tenant_id`, `enquiry_id`, `created_at`),
-  KEY `ix_enquiry_notes_4` (`tenant_id`, `author_user_id`),
-  CONSTRAINT `fk_enquiry_notes_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_enquiry_notes_2` FOREIGN KEY (`tenant_id`, `enquiry_id`) REFERENCES `enquiries` (`tenant_id`, `id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_enquiry_notes_3` FOREIGN KEY (`tenant_id`, `author_user_id`) REFERENCES `users` (`tenant_id`, `id`)
+  KEY `ix_enquiry_notes_3` (`enquiry_id`, `created_at`),
+  KEY `ix_enquiry_notes_4` (`author_user_id`),
+  CONSTRAINT `fk_enquiry_notes_2` FOREIGN KEY (`enquiry_id`) REFERENCES `enquiries` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_enquiry_notes_3` FOREIGN KEY (`author_user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB;
 
 -- Price, included lesson count and duration are enrollment-time snapshots.
 CREATE TABLE `enrollments` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `learner_id` BIGINT NOT NULL,
   `course_id` BIGINT NOT NULL,
   `enquiry_id` BIGINT NULL,
@@ -417,18 +330,16 @@ CREATE TABLE `enrollments` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_enrollments_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_enrollments_3` (`tenant_id`, `enrollment_code`),
-  UNIQUE KEY `uq_enrollments_4` (`tenant_id`, `enquiry_id`),
-  UNIQUE KEY `uq_enrollments_5` (`tenant_id`, `id`, `learner_id`),
-  KEY `ix_enrollments_6` (`tenant_id`, `learner_id`, `status`),
-  KEY `ix_enrollments_7` (`tenant_id`, `course_id`, `enrolled_at`),
-  KEY `ix_enrollments_8` (`tenant_id`, `preferred_instructor_id`),
-  CONSTRAINT `fk_enrollments_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_enrollments_2` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
-  CONSTRAINT `fk_enrollments_3` FOREIGN KEY (`tenant_id`, `course_id`) REFERENCES `courses` (`tenant_id`, `id`),
-  CONSTRAINT `fk_enrollments_4` FOREIGN KEY (`tenant_id`, `enquiry_id`) REFERENCES `enquiries` (`tenant_id`, `id`),
-  CONSTRAINT `fk_enrollments_5` FOREIGN KEY (`tenant_id`, `preferred_instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_enrollments_3` (`enrollment_code`),
+  UNIQUE KEY `uq_enrollments_4` (`enquiry_id`),
+  UNIQUE KEY `uq_enrollments_5` (`id`, `learner_id`),
+  KEY `ix_enrollments_6` (`learner_id`, `status`),
+  KEY `ix_enrollments_7` (`course_id`, `enrolled_at`),
+  KEY `ix_enrollments_8` (`preferred_instructor_id`),
+  CONSTRAINT `fk_enrollments_2` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
+  CONSTRAINT `fk_enrollments_3` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`),
+  CONSTRAINT `fk_enrollments_4` FOREIGN KEY (`enquiry_id`) REFERENCES `enquiries` (`id`),
+  CONSTRAINT `fk_enrollments_5` FOREIGN KEY (`preferred_instructor_id`) REFERENCES `instructors` (`id`),
   CONSTRAINT `ck_enrollments_1` CHECK (agreed_price >= 0),
   CONSTRAINT `ck_enrollments_2` CHECK (lesson_duration_minutes > 0),
   CONSTRAINT `ck_enrollments_3` CHECK (payment_plan IN ('full', 'installment', 'per_lesson')),
@@ -441,7 +352,6 @@ CREATE TABLE `enrollments` (
 -- Private storage references only; no raw documents or public URLs.
 CREATE TABLE `learner_documents` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `learner_id` BIGINT NOT NULL,
   `enrollment_id` BIGINT NULL,
   `document_type` VARCHAR(30) NOT NULL,
@@ -456,16 +366,14 @@ CREATE TABLE `learner_documents` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_learner_documents_2` (`tenant_id`, `id`),
-  KEY `ix_learner_documents_3` (`tenant_id`, `learner_id`, `document_type`),
-  KEY `ix_learner_documents_4` (`tenant_id`, `enrollment_id`, `learner_id`),
-  KEY `ix_learner_documents_5` (`tenant_id`, `uploaded_by`),
-  KEY `ix_learner_documents_6` (`tenant_id`, `verified_by`),
-  CONSTRAINT `fk_learner_documents_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_learner_documents_2` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
-  CONSTRAINT `fk_learner_documents_3` FOREIGN KEY (`tenant_id`, `enrollment_id`, `learner_id`) REFERENCES `enrollments` (`tenant_id`, `id`, `learner_id`),
-  CONSTRAINT `fk_learner_documents_4` FOREIGN KEY (`tenant_id`, `uploaded_by`) REFERENCES `users` (`tenant_id`, `id`),
-  CONSTRAINT `fk_learner_documents_5` FOREIGN KEY (`tenant_id`, `verified_by`) REFERENCES `users` (`tenant_id`, `id`),
+  KEY `ix_learner_documents_3` (`learner_id`, `document_type`),
+  KEY `ix_learner_documents_4` (`enrollment_id`, `learner_id`),
+  KEY `ix_learner_documents_5` (`uploaded_by`),
+  KEY `ix_learner_documents_6` (`verified_by`),
+  CONSTRAINT `fk_learner_documents_2` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
+  CONSTRAINT `fk_learner_documents_3` FOREIGN KEY (`enrollment_id`, `learner_id`) REFERENCES `enrollments` (`id`, `learner_id`),
+  CONSTRAINT `fk_learner_documents_4` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_learner_documents_5` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_learner_documents_1` CHECK (document_type IN ('identity', 'address', 'photo', 'learner_licence', 'enrollment_form', 'signature', 'other')),
   CONSTRAINT `ck_learner_documents_2` CHECK (status IN ('pending', 'verified', 'rejected')),
   CONSTRAINT `ck_learner_documents_3` CHECK (status <> 'verified' OR (verified_by IS NOT NULL AND verified_at IS NOT NULL))
@@ -473,7 +381,6 @@ CREATE TABLE `learner_documents` (
 
 CREATE TABLE `vehicles` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `vehicle_code` VARCHAR(40) NOT NULL,
   `name` VARCHAR(100) NOT NULL,
   `registration_number` VARCHAR(40) NOT NULL,
@@ -489,14 +396,12 @@ CREATE TABLE `vehicles` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_vehicles_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_vehicles_3` (`tenant_id`, `vehicle_code`),
-  UNIQUE KEY `uq_vehicles_4` (`tenant_id`, `registration_number`),
-  KEY `ix_vehicles_5` (`tenant_id`, `status`, `vehicle_type`),
-  KEY `ix_vehicles_6` (`tenant_id`, `service_due_date`),
-  KEY `ix_vehicles_7` (`tenant_id`, `assigned_instructor_id`),
-  CONSTRAINT `fk_vehicles_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_vehicles_2` FOREIGN KEY (`tenant_id`, `assigned_instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_vehicles_3` (`vehicle_code`),
+  UNIQUE KEY `uq_vehicles_4` (`registration_number`),
+  KEY `ix_vehicles_5` (`status`, `vehicle_type`),
+  KEY `ix_vehicles_6` (`service_due_date`),
+  KEY `ix_vehicles_7` (`assigned_instructor_id`),
+  CONSTRAINT `fk_vehicles_2` FOREIGN KEY (`assigned_instructor_id`) REFERENCES `instructors` (`id`),
   CONSTRAINT `ck_vehicles_1` CHECK (vehicle_type IN ('car', 'scooter')),
   CONSTRAINT `ck_vehicles_2` CHECK (status IN ('available', 'assigned', 'under_maintenance', 'breakdown', 'inactive')),
   CONSTRAINT `ck_vehicles_3` CHECK (odometer_km >= 0),
@@ -505,7 +410,6 @@ CREATE TABLE `vehicles` (
 
 CREATE TABLE `vehicle_documents` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `vehicle_id` BIGINT NOT NULL,
   `document_type` VARCHAR(30) NOT NULL,
   `reference_number` VARCHAR(100) NULL,
@@ -515,11 +419,9 @@ CREATE TABLE `vehicle_documents` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_vehicle_documents_2` (`tenant_id`, `id`),
-  KEY `ix_vehicle_documents_3` (`tenant_id`, `vehicle_id`, `document_type`),
-  KEY `ix_vehicle_documents_4` (`tenant_id`, `expires_on`),
-  CONSTRAINT `fk_vehicle_documents_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_vehicle_documents_2` FOREIGN KEY (`tenant_id`, `vehicle_id`) REFERENCES `vehicles` (`tenant_id`, `id`),
+  KEY `ix_vehicle_documents_3` (`vehicle_id`, `document_type`),
+  KEY `ix_vehicle_documents_4` (`expires_on`),
+  CONSTRAINT `fk_vehicle_documents_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`),
   CONSTRAINT `ck_vehicle_documents_1` CHECK (issued_on IS NULL OR expires_on IS NULL OR expires_on >= issued_on),
   CONSTRAINT `ck_vehicle_documents_2` CHECK (document_type IN ('registration', 'insurance', 'pollution', 'permit', 'fitness', 'other'))
 ) ENGINE=InnoDB;
@@ -527,7 +429,6 @@ CREATE TABLE `vehicle_documents` (
 -- Unified calendar including trials and simulated RTO slots. Indexed for half-open interval conflict checks; future transaction must lock resource rows and recheck intervals. This schema does not claim automatic overlap enforcement.
 CREATE TABLE `lessons` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `learner_id` BIGINT NULL,
   `enquiry_id` BIGINT NULL,
   `enrollment_id` BIGINT NULL,
@@ -553,27 +454,25 @@ CREATE TABLE `lessons` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_lessons_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_lessons_3` (`tenant_id`, `id`, `enrollment_id`),
-  KEY `ix_lessons_4` (`tenant_id`, `instructor_id`, `starts_at`, `ends_at`, `status`),
-  KEY `ix_lessons_5` (`tenant_id`, `vehicle_id`, `starts_at`, `ends_at`, `status`),
-  KEY `ix_lessons_6` (`tenant_id`, `learner_id`, `starts_at`, `ends_at`, `status`),
-  KEY `ix_lessons_7` (`tenant_id`, `enrollment_id`, `status`),
-  KEY `ix_lessons_8` (`tenant_id`, `starts_at`, `status`),
-  KEY `ix_lessons_9` (`tenant_id`, `enquiry_id`),
-  KEY `ix_lessons_10` (`tenant_id`, `enrollment_id`, `learner_id`),
-  KEY `ix_lessons_11` (`tenant_id`, `booked_by`),
-  KEY `ix_lessons_12` (`tenant_id`, `cancelled_by`),
-  KEY `ix_lessons_13` (`tenant_id`, `rescheduled_from_id`),
-  CONSTRAINT `fk_lessons_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_lessons_2` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
-  CONSTRAINT `fk_lessons_3` FOREIGN KEY (`tenant_id`, `enquiry_id`) REFERENCES `enquiries` (`tenant_id`, `id`),
-  CONSTRAINT `fk_lessons_4` FOREIGN KEY (`tenant_id`, `enrollment_id`, `learner_id`) REFERENCES `enrollments` (`tenant_id`, `id`, `learner_id`),
-  CONSTRAINT `fk_lessons_5` FOREIGN KEY (`tenant_id`, `instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
-  CONSTRAINT `fk_lessons_6` FOREIGN KEY (`tenant_id`, `vehicle_id`) REFERENCES `vehicles` (`tenant_id`, `id`),
-  CONSTRAINT `fk_lessons_7` FOREIGN KEY (`tenant_id`, `booked_by`) REFERENCES `users` (`tenant_id`, `id`),
-  CONSTRAINT `fk_lessons_8` FOREIGN KEY (`tenant_id`, `cancelled_by`) REFERENCES `users` (`tenant_id`, `id`),
-  CONSTRAINT `fk_lessons_9` FOREIGN KEY (`tenant_id`, `rescheduled_from_id`) REFERENCES `lessons` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_lessons_3` (`id`, `enrollment_id`),
+  KEY `ix_lessons_4` (`instructor_id`, `starts_at`, `ends_at`, `status`),
+  KEY `ix_lessons_5` (`vehicle_id`, `starts_at`, `ends_at`, `status`),
+  KEY `ix_lessons_6` (`learner_id`, `starts_at`, `ends_at`, `status`),
+  KEY `ix_lessons_7` (`enrollment_id`, `status`),
+  KEY `ix_lessons_8` (`starts_at`, `status`),
+  KEY `ix_lessons_9` (`enquiry_id`),
+  KEY `ix_lessons_10` (`enrollment_id`, `learner_id`),
+  KEY `ix_lessons_11` (`booked_by`),
+  KEY `ix_lessons_12` (`cancelled_by`),
+  KEY `ix_lessons_13` (`rescheduled_from_id`),
+  CONSTRAINT `fk_lessons_2` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
+  CONSTRAINT `fk_lessons_3` FOREIGN KEY (`enquiry_id`) REFERENCES `enquiries` (`id`),
+  CONSTRAINT `fk_lessons_4` FOREIGN KEY (`enrollment_id`, `learner_id`) REFERENCES `enrollments` (`id`, `learner_id`),
+  CONSTRAINT `fk_lessons_5` FOREIGN KEY (`instructor_id`) REFERENCES `instructors` (`id`),
+  CONSTRAINT `fk_lessons_6` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`),
+  CONSTRAINT `fk_lessons_7` FOREIGN KEY (`booked_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_lessons_8` FOREIGN KEY (`cancelled_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_lessons_9` FOREIGN KEY (`rescheduled_from_id`) REFERENCES `lessons` (`id`),
   CONSTRAINT `ck_lessons_1` CHECK (starts_at < ends_at),
   CONSTRAINT `ck_lessons_2` CHECK (actual_end_at IS NULL OR (actual_start_at IS NOT NULL AND actual_end_at >= actual_start_at)),
   CONSTRAINT `ck_lessons_3` CHECK (lesson_type <> 'trial' OR enquiry_id IS NOT NULL),
@@ -590,7 +489,6 @@ CREATE TABLE `lessons` (
 -- Append-only credits: grant, purchase, one consume per lesson, refund or adjustment. Active reservations are derived from lessons.
 CREATE TABLE `lesson_credit_entries` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `enrollment_id` BIGINT NOT NULL,
   `lesson_id` BIGINT NULL,
   `entry_type` VARCHAR(20) NOT NULL,
@@ -600,16 +498,14 @@ CREATE TABLE `lesson_credit_entries` (
   `created_by` BIGINT NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_lesson_credit_entries_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_lesson_credit_entries_3` (`tenant_id`, `idempotency_key`),
-  UNIQUE KEY `uq_lesson_credit_entries_4` (`tenant_id`, `lesson_id`, `entry_type`),
-  KEY `ix_lesson_credit_entries_5` (`tenant_id`, `enrollment_id`, `created_at`),
-  KEY `ix_lesson_credit_entries_6` (`tenant_id`, `lesson_id`, `enrollment_id`),
-  KEY `ix_lesson_credit_entries_7` (`tenant_id`, `created_by`),
-  CONSTRAINT `fk_lesson_credit_entries_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_lesson_credit_entries_2` FOREIGN KEY (`tenant_id`, `enrollment_id`) REFERENCES `enrollments` (`tenant_id`, `id`),
-  CONSTRAINT `fk_lesson_credit_entries_3` FOREIGN KEY (`tenant_id`, `lesson_id`, `enrollment_id`) REFERENCES `lessons` (`tenant_id`, `id`, `enrollment_id`),
-  CONSTRAINT `fk_lesson_credit_entries_4` FOREIGN KEY (`tenant_id`, `created_by`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_lesson_credit_entries_3` (`idempotency_key`),
+  UNIQUE KEY `uq_lesson_credit_entries_4` (`lesson_id`, `entry_type`),
+  KEY `ix_lesson_credit_entries_5` (`enrollment_id`, `created_at`),
+  KEY `ix_lesson_credit_entries_6` (`lesson_id`, `enrollment_id`),
+  KEY `ix_lesson_credit_entries_7` (`created_by`),
+  CONSTRAINT `fk_lesson_credit_entries_2` FOREIGN KEY (`enrollment_id`) REFERENCES `enrollments` (`id`),
+  CONSTRAINT `fk_lesson_credit_entries_3` FOREIGN KEY (`lesson_id`, `enrollment_id`) REFERENCES `lessons` (`id`, `enrollment_id`),
+  CONSTRAINT `fk_lesson_credit_entries_4` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_lesson_credit_entries_1` CHECK (entry_type IN ('grant', 'purchase', 'consume', 'refund', 'adjustment')),
   CONSTRAINT `ck_lesson_credit_entries_2` CHECK (credit_delta <> 0),
   CONSTRAINT `ck_lesson_credit_entries_3` CHECK (entry_type <> 'consume' OR (credit_delta = -1 AND lesson_id IS NOT NULL)),
@@ -618,21 +514,17 @@ CREATE TABLE `lesson_credit_entries` (
 
 CREATE TABLE `skills` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `code` VARCHAR(50) NOT NULL,
   `name` VARCHAR(100) NOT NULL,
   `is_active` BOOLEAN NOT NULL DEFAULT TRUE,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_skills_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_skills_3` (`tenant_id`, `code`),
-  CONSTRAINT `fk_skills_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`)
+  UNIQUE KEY `uq_skills_3` (`code`)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `lesson_assessments` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `lesson_id` BIGINT NOT NULL,
   `instructor_id` BIGINT NOT NULL,
   `feedback` TEXT NULL,
@@ -643,36 +535,30 @@ CREATE TABLE `lesson_assessments` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_lesson_assessments_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_lesson_assessments_3` (`tenant_id`, `lesson_id`),
-  KEY `ix_lesson_assessments_4` (`tenant_id`, `instructor_id`),
-  CONSTRAINT `fk_lesson_assessments_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_lesson_assessments_2` FOREIGN KEY (`tenant_id`, `lesson_id`) REFERENCES `lessons` (`tenant_id`, `id`),
-  CONSTRAINT `fk_lesson_assessments_3` FOREIGN KEY (`tenant_id`, `instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_lesson_assessments_3` (`lesson_id`),
+  KEY `ix_lesson_assessments_4` (`instructor_id`),
+  CONSTRAINT `fk_lesson_assessments_2` FOREIGN KEY (`lesson_id`) REFERENCES `lessons` (`id`),
+  CONSTRAINT `fk_lesson_assessments_3` FOREIGN KEY (`instructor_id`) REFERENCES `instructors` (`id`),
   CONSTRAINT `ck_lesson_assessments_1` CHECK (readiness IN ('needs_practice', 'progressing', 'ready_for_review'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `skill_ratings` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `assessment_id` BIGINT NOT NULL,
   `skill_id` BIGINT NOT NULL,
   `rating` TINYINT UNSIGNED NOT NULL,
   `remarks` VARCHAR(500) NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_skill_ratings_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_skill_ratings_3` (`tenant_id`, `assessment_id`, `skill_id`),
-  KEY `ix_skill_ratings_4` (`tenant_id`, `skill_id`),
-  CONSTRAINT `fk_skill_ratings_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_skill_ratings_2` FOREIGN KEY (`tenant_id`, `assessment_id`) REFERENCES `lesson_assessments` (`tenant_id`, `id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_skill_ratings_3` FOREIGN KEY (`tenant_id`, `skill_id`) REFERENCES `skills` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_skill_ratings_3` (`assessment_id`, `skill_id`),
+  KEY `ix_skill_ratings_4` (`skill_id`),
+  CONSTRAINT `fk_skill_ratings_2` FOREIGN KEY (`assessment_id`) REFERENCES `lesson_assessments` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_skill_ratings_3` FOREIGN KEY (`skill_id`) REFERENCES `skills` (`id`),
   CONSTRAINT `ck_skill_ratings_1` CHECK (rating BETWEEN 0 AND 100)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `practice_tests` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `title` VARCHAR(150) NOT NULL,
   `category` VARCHAR(30) NOT NULL,
   `duration_minutes` SMALLINT UNSIGNED NULL,
@@ -681,8 +567,6 @@ CREATE TABLE `practice_tests` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_practice_tests_2` (`tenant_id`, `id`),
-  CONSTRAINT `fk_practice_tests_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
   CONSTRAINT `ck_practice_tests_1` CHECK (passing_score BETWEEN 0 AND 100),
   CONSTRAINT `ck_practice_tests_2` CHECK (duration_minutes > 0),
   CONSTRAINT `ck_practice_tests_3` CHECK (category IN ('road_signs', 'traffic_signals', 'road_safety', 'traffic_rules', 'mixed'))
@@ -690,7 +574,6 @@ CREATE TABLE `practice_tests` (
 
 CREATE TABLE `questions` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `category` VARCHAR(30) NOT NULL,
   `question_text` TEXT NOT NULL,
   `explanation` TEXT NULL,
@@ -699,49 +582,40 @@ CREATE TABLE `questions` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_questions_2` (`tenant_id`, `id`),
-  CONSTRAINT `fk_questions_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
   CONSTRAINT `ck_questions_1` CHECK (category IN ('road_signs', 'traffic_signals', 'road_safety', 'traffic_rules'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `question_options` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `question_id` BIGINT NOT NULL,
   `option_text` VARCHAR(1000) NOT NULL,
   `display_order` SMALLINT UNSIGNED NOT NULL,
   `is_correct` BOOLEAN NOT NULL DEFAULT FALSE,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_question_options_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_question_options_3` (`tenant_id`, `question_id`, `display_order`),
-  UNIQUE KEY `uq_question_options_4` (`tenant_id`, `id`, `question_id`),
-  CONSTRAINT `fk_question_options_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_question_options_2` FOREIGN KEY (`tenant_id`, `question_id`) REFERENCES `questions` (`tenant_id`, `id`) ON DELETE CASCADE
+  UNIQUE KEY `uq_question_options_3` (`question_id`, `display_order`),
+  UNIQUE KEY `uq_question_options_4` (`id`, `question_id`),
+  CONSTRAINT `fk_question_options_2` FOREIGN KEY (`question_id`) REFERENCES `questions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE `practice_test_questions` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `practice_test_id` BIGINT NOT NULL,
   `question_id` BIGINT NOT NULL,
   `display_order` SMALLINT UNSIGNED NOT NULL,
   `marks` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_practice_test_questions_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_practice_test_questions_3` (`tenant_id`, `practice_test_id`, `question_id`),
-  UNIQUE KEY `uq_practice_test_questions_4` (`tenant_id`, `practice_test_id`, `display_order`),
-  KEY `ix_practice_test_questions_5` (`tenant_id`, `question_id`),
-  CONSTRAINT `fk_practice_test_questions_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_practice_test_questions_2` FOREIGN KEY (`tenant_id`, `practice_test_id`) REFERENCES `practice_tests` (`tenant_id`, `id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_practice_test_questions_3` FOREIGN KEY (`tenant_id`, `question_id`) REFERENCES `questions` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_practice_test_questions_3` (`practice_test_id`, `question_id`),
+  UNIQUE KEY `uq_practice_test_questions_4` (`practice_test_id`, `display_order`),
+  KEY `ix_practice_test_questions_5` (`question_id`),
+  CONSTRAINT `fk_practice_test_questions_2` FOREIGN KEY (`practice_test_id`) REFERENCES `practice_tests` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_practice_test_questions_3` FOREIGN KEY (`question_id`) REFERENCES `questions` (`id`),
   CONSTRAINT `ck_practice_test_questions_1` CHECK (marks > 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `practice_attempts` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `practice_test_id` BIGINT NOT NULL,
   `learner_id` BIGINT NOT NULL,
   `started_at` DATETIME(3) NOT NULL,
@@ -754,12 +628,10 @@ CREATE TABLE `practice_attempts` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_practice_attempts_2` (`tenant_id`, `id`),
-  KEY `ix_practice_attempts_3` (`tenant_id`, `learner_id`, `started_at`),
-  KEY `ix_practice_attempts_4` (`tenant_id`, `practice_test_id`),
-  CONSTRAINT `fk_practice_attempts_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_practice_attempts_2` FOREIGN KEY (`tenant_id`, `practice_test_id`) REFERENCES `practice_tests` (`tenant_id`, `id`),
-  CONSTRAINT `fk_practice_attempts_3` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
+  KEY `ix_practice_attempts_3` (`learner_id`, `started_at`),
+  KEY `ix_practice_attempts_4` (`practice_test_id`),
+  CONSTRAINT `fk_practice_attempts_2` FOREIGN KEY (`practice_test_id`) REFERENCES `practice_tests` (`id`),
+  CONSTRAINT `fk_practice_attempts_3` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
   CONSTRAINT `ck_practice_attempts_1` CHECK (submitted_at IS NULL OR submitted_at >= started_at),
   CONSTRAINT `ck_practice_attempts_2` CHECK (marks_obtained >= 0),
   CONSTRAINT `ck_practice_attempts_3` CHECK (maximum_marks > 0),
@@ -770,7 +642,6 @@ CREATE TABLE `practice_attempts` (
 
 CREATE TABLE `practice_answers` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `attempt_id` BIGINT NOT NULL,
   `question_id` BIGINT NOT NULL,
   `selected_option_id` BIGINT NULL,
@@ -779,21 +650,18 @@ CREATE TABLE `practice_answers` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_practice_answers_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_practice_answers_3` (`tenant_id`, `attempt_id`, `question_id`),
-  KEY `ix_practice_answers_4` (`tenant_id`, `question_id`),
-  KEY `ix_practice_answers_5` (`tenant_id`, `selected_option_id`, `question_id`),
-  CONSTRAINT `fk_practice_answers_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_practice_answers_2` FOREIGN KEY (`tenant_id`, `attempt_id`) REFERENCES `practice_attempts` (`tenant_id`, `id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_practice_answers_3` FOREIGN KEY (`tenant_id`, `question_id`) REFERENCES `questions` (`tenant_id`, `id`),
-  CONSTRAINT `fk_practice_answers_4` FOREIGN KEY (`tenant_id`, `selected_option_id`, `question_id`) REFERENCES `question_options` (`tenant_id`, `id`, `question_id`),
+  UNIQUE KEY `uq_practice_answers_3` (`attempt_id`, `question_id`),
+  KEY `ix_practice_answers_4` (`question_id`),
+  KEY `ix_practice_answers_5` (`selected_option_id`, `question_id`),
+  CONSTRAINT `fk_practice_answers_2` FOREIGN KEY (`attempt_id`) REFERENCES `practice_attempts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_practice_answers_3` FOREIGN KEY (`question_id`) REFERENCES `questions` (`id`),
+  CONSTRAINT `fk_practice_answers_4` FOREIGN KEY (`selected_option_id`, `question_id`) REFERENCES `question_options` (`id`, `question_id`),
   CONSTRAINT `ck_practice_answers_1` CHECK (marks_awarded >= 0)
 ) ENGINE=InnoDB;
 
 -- Administrative simulated records only. Eligibility date follows the challenge; expiry must be confirmed against verified documents.
 CREATE TABLE `licence_records` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `learner_id` BIGINT NOT NULL,
   `enrollment_id` BIGINT NOT NULL,
   `assigned_staff_id` BIGINT NULL,
@@ -809,17 +677,15 @@ CREATE TABLE `licence_records` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_licence_records_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_licence_records_3` (`tenant_id`, `enrollment_id`),
-  UNIQUE KEY `uq_licence_records_4` (`tenant_id`, `application_reference`),
-  KEY `ix_licence_records_5` (`tenant_id`, `expires_on`, `status`),
-  KEY `ix_licence_records_6` (`tenant_id`, `learner_id`),
-  KEY `ix_licence_records_7` (`tenant_id`, `enrollment_id`, `learner_id`),
-  KEY `ix_licence_records_8` (`tenant_id`, `assigned_staff_id`),
-  CONSTRAINT `fk_licence_records_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_licence_records_2` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
-  CONSTRAINT `fk_licence_records_3` FOREIGN KEY (`tenant_id`, `enrollment_id`, `learner_id`) REFERENCES `enrollments` (`tenant_id`, `id`, `learner_id`),
-  CONSTRAINT `fk_licence_records_4` FOREIGN KEY (`tenant_id`, `assigned_staff_id`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_licence_records_3` (`enrollment_id`),
+  UNIQUE KEY `uq_licence_records_4` (`application_reference`),
+  KEY `ix_licence_records_5` (`expires_on`, `status`),
+  KEY `ix_licence_records_6` (`learner_id`),
+  KEY `ix_licence_records_7` (`enrollment_id`, `learner_id`),
+  KEY `ix_licence_records_8` (`assigned_staff_id`),
+  CONSTRAINT `fk_licence_records_2` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
+  CONSTRAINT `fk_licence_records_3` FOREIGN KEY (`enrollment_id`, `learner_id`) REFERENCES `enrollments` (`id`, `learner_id`),
+  CONSTRAINT `fk_licence_records_4` FOREIGN KEY (`assigned_staff_id`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_licence_records_1` CHECK (expires_on IS NULL OR (issued_on IS NOT NULL AND expires_on > issued_on AND expires_on <= DATE_ADD(issued_on, INTERVAL 6 MONTH))),
   CONSTRAINT `ck_licence_records_2` CHECK (document_status IN ('pending', 'collected', 'verified', 'rejected')),
   CONSTRAINT `ck_licence_records_3` CHECK (status IN ('documents_pending', 'documents_collected', 'documents_verified', 'application_pending', 'll_issued', 'waiting_period', 'eligible', 'rto_scheduled', 'test_passed', 'test_failed', 'retest_pending', 'licence_completed'))
@@ -828,7 +694,6 @@ CREATE TABLE `licence_records` (
 -- Demo-only test tracking. Vehicle/instructor assignment is in the linked RTO calendar lesson. Eligibility, dates and authorization need application validation; no RTO integration.
 CREATE TABLE `rto_tests` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `licence_record_id` BIGINT NOT NULL,
   `lesson_id` BIGINT NULL,
   `attempt_number` SMALLINT UNSIGNED NOT NULL,
@@ -839,13 +704,11 @@ CREATE TABLE `rto_tests` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_rto_tests_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_rto_tests_3` (`tenant_id`, `licence_record_id`, `attempt_number`),
-  UNIQUE KEY `uq_rto_tests_4` (`tenant_id`, `lesson_id`),
-  KEY `ix_rto_tests_5` (`tenant_id`, `scheduled_at`, `result`),
-  CONSTRAINT `fk_rto_tests_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_rto_tests_2` FOREIGN KEY (`tenant_id`, `licence_record_id`) REFERENCES `licence_records` (`tenant_id`, `id`),
-  CONSTRAINT `fk_rto_tests_3` FOREIGN KEY (`tenant_id`, `lesson_id`) REFERENCES `lessons` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_rto_tests_3` (`licence_record_id`, `attempt_number`),
+  UNIQUE KEY `uq_rto_tests_4` (`lesson_id`),
+  KEY `ix_rto_tests_5` (`scheduled_at`, `result`),
+  CONSTRAINT `fk_rto_tests_2` FOREIGN KEY (`licence_record_id`) REFERENCES `licence_records` (`id`),
+  CONSTRAINT `fk_rto_tests_3` FOREIGN KEY (`lesson_id`) REFERENCES `lessons` (`id`),
   CONSTRAINT `ck_rto_tests_1` CHECK (attempt_number >= 1),
   CONSTRAINT `ck_rto_tests_2` CHECK (result IN ('pending', 'scheduled', 'passed', 'failed', 'cancelled', 'no_show')),
   CONSTRAINT `ck_rto_tests_3` CHECK (result NOT IN ('passed','failed') OR result_recorded_at IS NOT NULL)
@@ -853,7 +716,6 @@ CREATE TABLE `rto_tests` (
 
 CREATE TABLE `breakdowns` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `vehicle_id` BIGINT NOT NULL,
   `reported_by` BIGINT NULL,
   `assigned_mechanic_id` BIGINT NULL,
@@ -867,16 +729,14 @@ CREATE TABLE `breakdowns` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_breakdowns_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_breakdowns_3` (`tenant_id`, `id`, `vehicle_id`),
-  KEY `ix_breakdowns_4` (`tenant_id`, `vehicle_id`, `reported_at`),
-  KEY `ix_breakdowns_5` (`tenant_id`, `status`, `reported_at`),
-  KEY `ix_breakdowns_6` (`tenant_id`, `reported_by`),
-  KEY `ix_breakdowns_7` (`tenant_id`, `assigned_mechanic_id`),
-  CONSTRAINT `fk_breakdowns_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_breakdowns_2` FOREIGN KEY (`tenant_id`, `vehicle_id`) REFERENCES `vehicles` (`tenant_id`, `id`),
-  CONSTRAINT `fk_breakdowns_3` FOREIGN KEY (`tenant_id`, `reported_by`) REFERENCES `users` (`tenant_id`, `id`),
-  CONSTRAINT `fk_breakdowns_4` FOREIGN KEY (`tenant_id`, `assigned_mechanic_id`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_breakdowns_3` (`id`, `vehicle_id`),
+  KEY `ix_breakdowns_4` (`vehicle_id`, `reported_at`),
+  KEY `ix_breakdowns_5` (`status`, `reported_at`),
+  KEY `ix_breakdowns_6` (`reported_by`),
+  KEY `ix_breakdowns_7` (`assigned_mechanic_id`),
+  CONSTRAINT `fk_breakdowns_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`),
+  CONSTRAINT `fk_breakdowns_3` FOREIGN KEY (`reported_by`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_breakdowns_4` FOREIGN KEY (`assigned_mechanic_id`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_breakdowns_1` CHECK (severity IN ('low', 'medium', 'high', 'critical')),
   CONSTRAINT `ck_breakdowns_2` CHECK (status IN ('reported', 'assigned', 'in_repair', 'resolved', 'cancelled')),
   CONSTRAINT `ck_breakdowns_3` CHECK (resolved_at IS NULL OR resolved_at >= reported_at)
@@ -884,7 +744,6 @@ CREATE TABLE `breakdowns` (
 
 CREATE TABLE `breakdown_affected_lessons` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `breakdown_id` BIGINT NOT NULL,
   `lesson_id` BIGINT NOT NULL,
   `replacement_vehicle_id` BIGINT NULL,
@@ -894,22 +753,19 @@ CREATE TABLE `breakdown_affected_lessons` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_breakdown_affected_lessons_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_breakdown_affected_lessons_3` (`tenant_id`, `breakdown_id`, `lesson_id`),
-  KEY `ix_breakdown_affected_lessons_4` (`tenant_id`, `lesson_id`),
-  KEY `ix_breakdown_affected_lessons_5` (`tenant_id`, `replacement_vehicle_id`),
-  KEY `ix_breakdown_affected_lessons_6` (`tenant_id`, `replacement_lesson_id`),
-  CONSTRAINT `fk_breakdown_affected_lessons_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_breakdown_affected_lessons_2` FOREIGN KEY (`tenant_id`, `breakdown_id`) REFERENCES `breakdowns` (`tenant_id`, `id`),
-  CONSTRAINT `fk_breakdown_affected_lessons_3` FOREIGN KEY (`tenant_id`, `lesson_id`) REFERENCES `lessons` (`tenant_id`, `id`),
-  CONSTRAINT `fk_breakdown_affected_lessons_4` FOREIGN KEY (`tenant_id`, `replacement_vehicle_id`) REFERENCES `vehicles` (`tenant_id`, `id`),
-  CONSTRAINT `fk_breakdown_affected_lessons_5` FOREIGN KEY (`tenant_id`, `replacement_lesson_id`) REFERENCES `lessons` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_breakdown_affected_lessons_3` (`breakdown_id`, `lesson_id`),
+  KEY `ix_breakdown_affected_lessons_4` (`lesson_id`),
+  KEY `ix_breakdown_affected_lessons_5` (`replacement_vehicle_id`),
+  KEY `ix_breakdown_affected_lessons_6` (`replacement_lesson_id`),
+  CONSTRAINT `fk_breakdown_affected_lessons_2` FOREIGN KEY (`breakdown_id`) REFERENCES `breakdowns` (`id`),
+  CONSTRAINT `fk_breakdown_affected_lessons_3` FOREIGN KEY (`lesson_id`) REFERENCES `lessons` (`id`),
+  CONSTRAINT `fk_breakdown_affected_lessons_4` FOREIGN KEY (`replacement_vehicle_id`) REFERENCES `vehicles` (`id`),
+  CONSTRAINT `fk_breakdown_affected_lessons_5` FOREIGN KEY (`replacement_lesson_id`) REFERENCES `lessons` (`id`),
   CONSTRAINT `ck_breakdown_affected_lessons_1` CHECK (resolution_status IN ('pending', 'reassigned', 'needs_reschedule', 'rescheduled', 'cancelled'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `maintenance_jobs` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `vehicle_id` BIGINT NOT NULL,
   `breakdown_id` BIGINT NULL,
   `assigned_mechanic_id` BIGINT NULL,
@@ -925,16 +781,14 @@ CREATE TABLE `maintenance_jobs` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_maintenance_jobs_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_maintenance_jobs_3` (`tenant_id`, `id`, `vehicle_id`),
-  KEY `ix_maintenance_jobs_4` (`tenant_id`, `vehicle_id`, `status`),
-  KEY `ix_maintenance_jobs_5` (`tenant_id`, `scheduled_at`),
-  KEY `ix_maintenance_jobs_6` (`tenant_id`, `breakdown_id`, `vehicle_id`),
-  KEY `ix_maintenance_jobs_7` (`tenant_id`, `assigned_mechanic_id`),
-  CONSTRAINT `fk_maintenance_jobs_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_maintenance_jobs_2` FOREIGN KEY (`tenant_id`, `vehicle_id`) REFERENCES `vehicles` (`tenant_id`, `id`),
-  CONSTRAINT `fk_maintenance_jobs_3` FOREIGN KEY (`tenant_id`, `breakdown_id`, `vehicle_id`) REFERENCES `breakdowns` (`tenant_id`, `id`, `vehicle_id`),
-  CONSTRAINT `fk_maintenance_jobs_4` FOREIGN KEY (`tenant_id`, `assigned_mechanic_id`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_maintenance_jobs_3` (`id`, `vehicle_id`),
+  KEY `ix_maintenance_jobs_4` (`vehicle_id`, `status`),
+  KEY `ix_maintenance_jobs_5` (`scheduled_at`),
+  KEY `ix_maintenance_jobs_6` (`breakdown_id`, `vehicle_id`),
+  KEY `ix_maintenance_jobs_7` (`assigned_mechanic_id`),
+  CONSTRAINT `fk_maintenance_jobs_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`),
+  CONSTRAINT `fk_maintenance_jobs_3` FOREIGN KEY (`breakdown_id`, `vehicle_id`) REFERENCES `breakdowns` (`id`, `vehicle_id`),
+  CONSTRAINT `fk_maintenance_jobs_4` FOREIGN KEY (`assigned_mechanic_id`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_maintenance_jobs_1` CHECK (job_type IN ('service', 'repair', 'inspection')),
   CONSTRAINT `ck_maintenance_jobs_2` CHECK (status IN ('pending', 'scheduled', 'in_progress', 'completed', 'cancelled')),
   CONSTRAINT `ck_maintenance_jobs_3` CHECK (odometer_km >= 0),
@@ -944,7 +798,6 @@ CREATE TABLE `maintenance_jobs` (
 -- Actual usage history supports manual fine investigation; a lesson assignment alone is not proof of who drove.
 CREATE TABLE `vehicle_usage` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `vehicle_id` BIGINT NOT NULL,
   `lesson_id` BIGINT NULL,
   `instructor_id` BIGINT NULL,
@@ -958,17 +811,15 @@ CREATE TABLE `vehicle_usage` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_vehicle_usage_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_vehicle_usage_3` (`tenant_id`, `id`, `vehicle_id`),
-  KEY `ix_vehicle_usage_4` (`tenant_id`, `vehicle_id`, `starts_at`, `ends_at`),
-  KEY `ix_vehicle_usage_5` (`tenant_id`, `lesson_id`),
-  KEY `ix_vehicle_usage_6` (`tenant_id`, `instructor_id`),
-  KEY `ix_vehicle_usage_7` (`tenant_id`, `learner_id`),
-  CONSTRAINT `fk_vehicle_usage_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_vehicle_usage_2` FOREIGN KEY (`tenant_id`, `vehicle_id`) REFERENCES `vehicles` (`tenant_id`, `id`),
-  CONSTRAINT `fk_vehicle_usage_3` FOREIGN KEY (`tenant_id`, `lesson_id`) REFERENCES `lessons` (`tenant_id`, `id`),
-  CONSTRAINT `fk_vehicle_usage_4` FOREIGN KEY (`tenant_id`, `instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
-  CONSTRAINT `fk_vehicle_usage_5` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_vehicle_usage_3` (`id`, `vehicle_id`),
+  KEY `ix_vehicle_usage_4` (`vehicle_id`, `starts_at`, `ends_at`),
+  KEY `ix_vehicle_usage_5` (`lesson_id`),
+  KEY `ix_vehicle_usage_6` (`instructor_id`),
+  KEY `ix_vehicle_usage_7` (`learner_id`),
+  CONSTRAINT `fk_vehicle_usage_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`),
+  CONSTRAINT `fk_vehicle_usage_3` FOREIGN KEY (`lesson_id`) REFERENCES `lessons` (`id`),
+  CONSTRAINT `fk_vehicle_usage_4` FOREIGN KEY (`instructor_id`) REFERENCES `instructors` (`id`),
+  CONSTRAINT `fk_vehicle_usage_5` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
   CONSTRAINT `ck_vehicle_usage_1` CHECK (ends_at IS NULL OR ends_at > starts_at),
   CONSTRAINT `ck_vehicle_usage_2` CHECK (start_odometer_km >= 0),
   CONSTRAINT `ck_vehicle_usage_3` CHECK (end_odometer_km >= start_odometer_km)
@@ -976,7 +827,6 @@ CREATE TABLE `vehicle_usage` (
 
 CREATE TABLE `traffic_fines` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `vehicle_id` BIGINT NOT NULL,
   `vehicle_usage_id` BIGINT NULL,
   `fine_reference` VARCHAR(100) NOT NULL,
@@ -990,16 +840,14 @@ CREATE TABLE `traffic_fines` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_traffic_fines_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_traffic_fines_3` (`tenant_id`, `fine_reference`),
-  KEY `ix_traffic_fines_4` (`tenant_id`, `vehicle_id`, `violation_at`),
-  KEY `ix_traffic_fines_5` (`tenant_id`, `payment_status`),
-  KEY `ix_traffic_fines_6` (`tenant_id`, `vehicle_usage_id`, `vehicle_id`),
-  KEY `ix_traffic_fines_7` (`tenant_id`, `reviewed_by`),
-  CONSTRAINT `fk_traffic_fines_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_traffic_fines_2` FOREIGN KEY (`tenant_id`, `vehicle_id`) REFERENCES `vehicles` (`tenant_id`, `id`),
-  CONSTRAINT `fk_traffic_fines_3` FOREIGN KEY (`tenant_id`, `vehicle_usage_id`, `vehicle_id`) REFERENCES `vehicle_usage` (`tenant_id`, `id`, `vehicle_id`),
-  CONSTRAINT `fk_traffic_fines_4` FOREIGN KEY (`tenant_id`, `reviewed_by`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_traffic_fines_3` (`fine_reference`),
+  KEY `ix_traffic_fines_4` (`vehicle_id`, `violation_at`),
+  KEY `ix_traffic_fines_5` (`payment_status`),
+  KEY `ix_traffic_fines_6` (`vehicle_usage_id`, `vehicle_id`),
+  KEY `ix_traffic_fines_7` (`reviewed_by`),
+  CONSTRAINT `fk_traffic_fines_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`),
+  CONSTRAINT `fk_traffic_fines_3` FOREIGN KEY (`vehicle_usage_id`, `vehicle_id`) REFERENCES `vehicle_usage` (`id`, `vehicle_id`),
+  CONSTRAINT `fk_traffic_fines_4` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_traffic_fines_1` CHECK (amount >= 0),
   CONSTRAINT `ck_traffic_fines_2` CHECK (responsibility_status IN ('investigate', 'confirmed', 'disputed')),
   CONSTRAINT `ck_traffic_fines_3` CHECK (payment_status IN ('unpaid', 'paid', 'waived', 'disputed'))
@@ -1008,7 +856,6 @@ CREATE TABLE `traffic_fines` (
 -- Payment state and outstanding balance are derived in v_invoice_balances; do not duplicate totals.
 CREATE TABLE `invoices` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `learner_id` BIGINT NOT NULL,
   `enrollment_id` BIGINT NULL,
   `invoice_number` VARCHAR(50) NOT NULL,
@@ -1021,16 +868,14 @@ CREATE TABLE `invoices` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_invoices_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_invoices_3` (`tenant_id`, `invoice_number`),
-  KEY `ix_invoices_4` (`tenant_id`, `learner_id`, `issued_on`),
-  KEY `ix_invoices_5` (`tenant_id`, `status`, `due_on`),
-  KEY `ix_invoices_6` (`tenant_id`, `enrollment_id`, `learner_id`),
-  KEY `ix_invoices_7` (`tenant_id`, `issued_by`),
-  CONSTRAINT `fk_invoices_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_invoices_2` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
-  CONSTRAINT `fk_invoices_3` FOREIGN KEY (`tenant_id`, `enrollment_id`, `learner_id`) REFERENCES `enrollments` (`tenant_id`, `id`, `learner_id`),
-  CONSTRAINT `fk_invoices_4` FOREIGN KEY (`tenant_id`, `issued_by`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_invoices_3` (`invoice_number`),
+  KEY `ix_invoices_4` (`learner_id`, `issued_on`),
+  KEY `ix_invoices_5` (`status`, `due_on`),
+  KEY `ix_invoices_6` (`enrollment_id`, `learner_id`),
+  KEY `ix_invoices_7` (`issued_by`),
+  CONSTRAINT `fk_invoices_2` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
+  CONSTRAINT `fk_invoices_3` FOREIGN KEY (`enrollment_id`, `learner_id`) REFERENCES `enrollments` (`id`, `learner_id`),
+  CONSTRAINT `fk_invoices_4` FOREIGN KEY (`issued_by`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_invoices_1` CHECK (due_on IS NULL OR due_on >= issued_on),
   CONSTRAINT `ck_invoices_2` CHECK (invoice_type IN ('enrollment', 'extra_lesson', 'refresher', 'licence', 'other')),
   CONSTRAINT `ck_invoices_3` CHECK (status IN ('draft', 'issued', 'cancelled'))
@@ -1039,7 +884,6 @@ CREATE TABLE `invoices` (
 -- Store net unit price and tax snapshot. Government fees have separate lines. Tax treatment must be verified before issuing real invoices.
 CREATE TABLE `invoice_lines` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `invoice_id` BIGINT NOT NULL,
   `course_id` BIGINT NULL,
   `lesson_id` BIGINT NULL,
@@ -1052,14 +896,12 @@ CREATE TABLE `invoice_lines` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_invoice_lines_2` (`tenant_id`, `id`),
-  KEY `ix_invoice_lines_3` (`tenant_id`, `invoice_id`),
-  KEY `ix_invoice_lines_4` (`tenant_id`, `course_id`),
-  KEY `ix_invoice_lines_5` (`tenant_id`, `lesson_id`),
-  CONSTRAINT `fk_invoice_lines_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_invoice_lines_2` FOREIGN KEY (`tenant_id`, `invoice_id`) REFERENCES `invoices` (`tenant_id`, `id`),
-  CONSTRAINT `fk_invoice_lines_3` FOREIGN KEY (`tenant_id`, `course_id`) REFERENCES `courses` (`tenant_id`, `id`),
-  CONSTRAINT `fk_invoice_lines_4` FOREIGN KEY (`tenant_id`, `lesson_id`) REFERENCES `lessons` (`tenant_id`, `id`),
+  KEY `ix_invoice_lines_3` (`invoice_id`),
+  KEY `ix_invoice_lines_4` (`course_id`),
+  KEY `ix_invoice_lines_5` (`lesson_id`),
+  CONSTRAINT `fk_invoice_lines_2` FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`),
+  CONSTRAINT `fk_invoice_lines_3` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`),
+  CONSTRAINT `fk_invoice_lines_4` FOREIGN KEY (`lesson_id`) REFERENCES `lessons` (`id`),
   CONSTRAINT `ck_invoice_lines_1` CHECK (quantity > 0),
   CONSTRAINT `ck_invoice_lines_2` CHECK (unit_price >= 0),
   CONSTRAINT `ck_invoice_lines_3` CHECK (tax_rate BETWEEN 0 AND 100),
@@ -1069,7 +911,6 @@ CREATE TABLE `invoice_lines` (
 
 CREATE TABLE `invoice_installments` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `invoice_id` BIGINT NOT NULL,
   `installment_number` SMALLINT UNSIGNED NOT NULL,
   `due_on` DATE NOT NULL,
@@ -1077,12 +918,10 @@ CREATE TABLE `invoice_installments` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_invoice_installments_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_invoice_installments_3` (`tenant_id`, `invoice_id`, `installment_number`),
-  UNIQUE KEY `uq_invoice_installments_4` (`tenant_id`, `id`, `invoice_id`),
-  KEY `ix_invoice_installments_5` (`tenant_id`, `due_on`),
-  CONSTRAINT `fk_invoice_installments_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_invoice_installments_2` FOREIGN KEY (`tenant_id`, `invoice_id`) REFERENCES `invoices` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_invoice_installments_3` (`invoice_id`, `installment_number`),
+  UNIQUE KEY `uq_invoice_installments_4` (`id`, `invoice_id`),
+  KEY `ix_invoice_installments_5` (`due_on`),
+  CONSTRAINT `fk_invoice_installments_2` FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`),
   CONSTRAINT `ck_invoice_installments_1` CHECK (installment_number > 0),
   CONSTRAINT `ck_invoice_installments_2` CHECK (amount > 0)
 ) ENGINE=InnoDB;
@@ -1090,7 +929,6 @@ CREATE TABLE `invoice_installments` (
 -- Simulated payments only. Future transaction must lock invoice and verify outstanding balance,.
 CREATE TABLE `payments` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `invoice_id` BIGINT NOT NULL,
   `installment_id` BIGINT NULL,
   `recorded_by` BIGINT NULL,
@@ -1104,17 +942,15 @@ CREATE TABLE `payments` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_payments_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_payments_3` (`tenant_id`, `idempotency_key`),
-  UNIQUE KEY `uq_payments_4` (`tenant_id`, `payment_method`, `payment_reference`),
-  KEY `ix_payments_5` (`tenant_id`, `invoice_id`, `paid_at`),
-  KEY `ix_payments_6` (`tenant_id`, `paid_at`, `status`),
-  KEY `ix_payments_7` (`tenant_id`, `installment_id`, `invoice_id`),
-  KEY `ix_payments_8` (`tenant_id`, `recorded_by`),
-  CONSTRAINT `fk_payments_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_payments_2` FOREIGN KEY (`tenant_id`, `invoice_id`) REFERENCES `invoices` (`tenant_id`, `id`),
-  CONSTRAINT `fk_payments_3` FOREIGN KEY (`tenant_id`, `installment_id`, `invoice_id`) REFERENCES `invoice_installments` (`tenant_id`, `id`, `invoice_id`),
-  CONSTRAINT `fk_payments_4` FOREIGN KEY (`tenant_id`, `recorded_by`) REFERENCES `users` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_payments_3` (`idempotency_key`),
+  UNIQUE KEY `uq_payments_4` (`payment_method`, `payment_reference`),
+  KEY `ix_payments_5` (`invoice_id`, `paid_at`),
+  KEY `ix_payments_6` (`paid_at`, `status`),
+  KEY `ix_payments_7` (`installment_id`, `invoice_id`),
+  KEY `ix_payments_8` (`recorded_by`),
+  CONSTRAINT `fk_payments_2` FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`),
+  CONSTRAINT `fk_payments_3` FOREIGN KEY (`installment_id`, `invoice_id`) REFERENCES `invoice_installments` (`id`, `invoice_id`),
+  CONSTRAINT `fk_payments_4` FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_payments_1` CHECK (amount > 0),
   CONSTRAINT `ck_payments_2` CHECK (payment_method IN ('cash', 'upi', 'card')),
   CONSTRAINT `ck_payments_3` CHECK (status IN ('recorded', 'voided'))
@@ -1122,7 +958,6 @@ CREATE TABLE `payments` (
 
 CREATE TABLE `expenses` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `vehicle_id` BIGINT NULL,
   `maintenance_job_id` BIGINT NULL,
   `recorded_by` BIGINT NULL,
@@ -1137,15 +972,13 @@ CREATE TABLE `expenses` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_expenses_2` (`tenant_id`, `id`),
-  KEY `ix_expenses_3` (`tenant_id`, `expense_date`, `category`),
-  KEY `ix_expenses_4` (`tenant_id`, `vehicle_id`, `expense_date`),
-  KEY `ix_expenses_5` (`tenant_id`, `maintenance_job_id`, `vehicle_id`),
-  KEY `ix_expenses_6` (`tenant_id`, `recorded_by`),
-  CONSTRAINT `fk_expenses_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_expenses_2` FOREIGN KEY (`tenant_id`, `vehicle_id`) REFERENCES `vehicles` (`tenant_id`, `id`),
-  CONSTRAINT `fk_expenses_3` FOREIGN KEY (`tenant_id`, `maintenance_job_id`, `vehicle_id`) REFERENCES `maintenance_jobs` (`tenant_id`, `id`, `vehicle_id`),
-  CONSTRAINT `fk_expenses_4` FOREIGN KEY (`tenant_id`, `recorded_by`) REFERENCES `users` (`tenant_id`, `id`),
+  KEY `ix_expenses_3` (`expense_date`, `category`),
+  KEY `ix_expenses_4` (`vehicle_id`, `expense_date`),
+  KEY `ix_expenses_5` (`maintenance_job_id`, `vehicle_id`),
+  KEY `ix_expenses_6` (`recorded_by`),
+  CONSTRAINT `fk_expenses_2` FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles` (`id`),
+  CONSTRAINT `fk_expenses_3` FOREIGN KEY (`maintenance_job_id`, `vehicle_id`) REFERENCES `maintenance_jobs` (`id`, `vehicle_id`),
+  CONSTRAINT `fk_expenses_4` FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`),
   CONSTRAINT `ck_expenses_1` CHECK (amount > 0),
   CONSTRAINT `ck_expenses_2` CHECK (litres > 0),
   CONSTRAINT `ck_expenses_3` CHECK (odometer_km >= 0),
@@ -1157,7 +990,6 @@ CREATE TABLE `expenses` (
 -- Link settled payroll to one expense to avoid double-counting. Future service validates non-overlapping payroll periods.
 CREATE TABLE `payroll_items` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `instructor_id` BIGINT NOT NULL,
   `period_start` DATE NOT NULL,
   `period_end` DATE NOT NULL,
@@ -1171,13 +1003,11 @@ CREATE TABLE `payroll_items` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_payroll_items_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_payroll_items_3` (`tenant_id`, `instructor_id`, `period_start`, `period_end`),
-  UNIQUE KEY `uq_payroll_items_4` (`tenant_id`, `expense_id`),
-  KEY `ix_payroll_items_5` (`tenant_id`, `period_start`, `status`),
-  CONSTRAINT `fk_payroll_items_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_payroll_items_2` FOREIGN KEY (`tenant_id`, `instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
-  CONSTRAINT `fk_payroll_items_3` FOREIGN KEY (`tenant_id`, `expense_id`) REFERENCES `expenses` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_payroll_items_3` (`instructor_id`, `period_start`, `period_end`),
+  UNIQUE KEY `uq_payroll_items_4` (`expense_id`),
+  KEY `ix_payroll_items_5` (`period_start`, `status`),
+  CONSTRAINT `fk_payroll_items_2` FOREIGN KEY (`instructor_id`) REFERENCES `instructors` (`id`),
+  CONSTRAINT `fk_payroll_items_3` FOREIGN KEY (`expense_id`) REFERENCES `expenses` (`id`),
   CONSTRAINT `ck_payroll_items_1` CHECK (period_end >= period_start),
   CONSTRAINT `ck_payroll_items_2` CHECK (hourly_rate >= 0),
   CONSTRAINT `ck_payroll_items_3` CHECK (additional_payment >= 0),
@@ -1189,7 +1019,6 @@ CREATE TABLE `payroll_items` (
 -- Preview-only notifications; no external channel integrations.
 CREATE TABLE `notifications` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `user_id` BIGINT NOT NULL,
   `category` VARCHAR(50) NOT NULL,
   `channel` VARCHAR(20) NOT NULL DEFAULT 'in_app',
@@ -1204,18 +1033,15 @@ CREATE TABLE `notifications` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_notifications_2` (`tenant_id`, `id`),
-  KEY `ix_notifications_3` (`tenant_id`, `user_id`, `read_at`, `created_at`),
-  KEY `ix_notifications_4` (`tenant_id`, `status`, `scheduled_at`),
-  CONSTRAINT `fk_notifications_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_notifications_2` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `users` (`tenant_id`, `id`) ON DELETE CASCADE,
+  KEY `ix_notifications_3` (`user_id`, `read_at`, `created_at`),
+  KEY `ix_notifications_4` (`status`, `scheduled_at`),
+  CONSTRAINT `fk_notifications_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ck_notifications_1` CHECK (channel IN ('in_app', 'sms', 'whatsapp', 'email')),
   CONSTRAINT `ck_notifications_2` CHECK (status IN ('pending', 'simulated', 'failed', 'cancelled'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `notification_preferences` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `user_id` BIGINT NOT NULL,
   `category` VARCHAR(50) NOT NULL,
   `channel` VARCHAR(20) NOT NULL,
@@ -1223,16 +1049,13 @@ CREATE TABLE `notification_preferences` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_notification_preferences_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_notification_preferences_3` (`tenant_id`, `user_id`, `category`, `channel`),
-  CONSTRAINT `fk_notification_preferences_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_notification_preferences_2` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `users` (`tenant_id`, `id`) ON DELETE CASCADE,
+  UNIQUE KEY `uq_notification_preferences_3` (`user_id`, `category`, `channel`),
+  CONSTRAINT `fk_notification_preferences_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ck_notification_preferences_1` CHECK (channel IN ('in_app', 'sms', 'whatsapp', 'email'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE `feedback` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `learner_id` BIGINT NOT NULL,
   `enrollment_id` BIGINT NOT NULL,
   `instructor_id` BIGINT NULL,
@@ -1242,15 +1065,13 @@ CREATE TABLE `feedback` (
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_feedback_2` (`tenant_id`, `id`),
-  UNIQUE KEY `uq_feedback_3` (`tenant_id`, `enrollment_id`),
-  KEY `ix_feedback_4` (`tenant_id`, `learner_id`),
-  KEY `ix_feedback_5` (`tenant_id`, `enrollment_id`, `learner_id`),
-  KEY `ix_feedback_6` (`tenant_id`, `instructor_id`),
-  CONSTRAINT `fk_feedback_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_feedback_2` FOREIGN KEY (`tenant_id`, `learner_id`) REFERENCES `learners` (`tenant_id`, `id`),
-  CONSTRAINT `fk_feedback_3` FOREIGN KEY (`tenant_id`, `enrollment_id`, `learner_id`) REFERENCES `enrollments` (`tenant_id`, `id`, `learner_id`),
-  CONSTRAINT `fk_feedback_4` FOREIGN KEY (`tenant_id`, `instructor_id`) REFERENCES `instructors` (`tenant_id`, `id`),
+  UNIQUE KEY `uq_feedback_3` (`enrollment_id`),
+  KEY `ix_feedback_4` (`learner_id`),
+  KEY `ix_feedback_5` (`enrollment_id`, `learner_id`),
+  KEY `ix_feedback_6` (`instructor_id`),
+  CONSTRAINT `fk_feedback_2` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`),
+  CONSTRAINT `fk_feedback_3` FOREIGN KEY (`enrollment_id`, `learner_id`) REFERENCES `enrollments` (`id`, `learner_id`),
+  CONSTRAINT `fk_feedback_4` FOREIGN KEY (`instructor_id`) REFERENCES `instructors` (`id`),
   CONSTRAINT `ck_feedback_1` CHECK (rating BETWEEN 1 AND 5),
   CONSTRAINT `ck_feedback_2` CHECK (status IN ('submitted', 'reviewed', 'archived'))
 ) ENGINE=InnoDB;
@@ -1258,7 +1079,6 @@ CREATE TABLE `feedback` (
 -- Append-only operational history. Polymorphic entity_id is not a foreign key; preserve via soft deactivation.
 CREATE TABLE `activity_logs` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `user_id` BIGINT NULL,
   `action` VARCHAR(100) NOT NULL,
   `module` VARCHAR(50) NOT NULL,
@@ -1269,18 +1089,15 @@ CREATE TABLE `activity_logs` (
   `ip_address` VARCHAR(45) NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_activity_logs_2` (`tenant_id`, `id`),
-  KEY `ix_activity_logs_3` (`tenant_id`, `created_at`),
-  KEY `ix_activity_logs_4` (`tenant_id`, `entity_type`, `entity_id`),
-  KEY `ix_activity_logs_5` (`tenant_id`, `user_id`),
-  CONSTRAINT `fk_activity_logs_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_activity_logs_2` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `users` (`tenant_id`, `id`)
+  KEY `ix_activity_logs_3` (`created_at`),
+  KEY `ix_activity_logs_4` (`entity_type`, `entity_id`),
+  KEY `ix_activity_logs_5` (`user_id`),
+  CONSTRAINT `fk_activity_logs_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB;
 
 -- Append-only audit history; redact sensitive values; future backend writes audited changes atomically.
 CREATE TABLE `audit_logs` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NOT NULL,
   `user_id` BIGINT NULL,
   `entity_type` VARCHAR(50) NOT NULL,
   `entity_id` BIGINT NOT NULL,
@@ -1290,17 +1107,13 @@ CREATE TABLE `audit_logs` (
   `reason` VARCHAR(255) NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_audit_logs_2` (`tenant_id`, `id`),
-  KEY `ix_audit_logs_3` (`tenant_id`, `entity_type`, `entity_id`),
-  KEY `ix_audit_logs_4` (`tenant_id`, `user_id`),
-  CONSTRAINT `fk_audit_logs_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_audit_logs_2` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `users` (`tenant_id`, `id`)
+  KEY `ix_audit_logs_3` (`entity_type`, `entity_id`),
+  KEY `ix_audit_logs_4` (`user_id`),
+  CONSTRAINT `fk_audit_logs_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB;
 
--- Tenant/user may be null for system events; do not write secrets or sensitive documents.
 CREATE TABLE `system_logs` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
-  `tenant_id` BIGINT NULL,
   `user_id` BIGINT NULL,
   `level` VARCHAR(20) NOT NULL,
   `source` VARCHAR(100) NOT NULL,
@@ -1310,17 +1123,14 @@ CREATE TABLE `system_logs` (
   `metadata` JSON NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_system_logs_2` (`tenant_id`, `id`),
   KEY `ix_system_logs_3` (`level`, `created_at`),
-  KEY `ix_system_logs_4` (`tenant_id`, `user_id`),
-  CONSTRAINT `fk_system_logs_1` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`),
-  CONSTRAINT `fk_system_logs_2` FOREIGN KEY (`tenant_id`, `user_id`) REFERENCES `users` (`tenant_id`, `id`),
-  CONSTRAINT `ck_system_logs_1` CHECK (user_id IS NULL OR tenant_id IS NOT NULL)
+  KEY `ix_system_logs_4` (`user_id`),
+  CONSTRAINT `fk_system_logs_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB;
 
 -- Derived finance and credit balances (avoid double-counting joins).
 CREATE SQL SECURITY INVOKER VIEW v_invoice_balances AS
-SELECT i.tenant_id, i.id AS invoice_id, i.learner_id, i.invoice_number, i.status,
+SELECT i.id AS invoice_id, i.learner_id, i.invoice_number, i.status,
        COALESCE(l.net_amount,0) AS net_amount,
        COALESCE(l.tax_amount,0) AS tax_amount,
        COALESCE(l.government_fee_amount,0) AS government_fee_amount,
@@ -1334,18 +1144,18 @@ SELECT i.tenant_id, i.id AS invoice_id, i.learner_id, i.invoice_number, i.status
             WHEN COALESCE(p.paid_amount,0)>0 THEN 'partially_paid'
             ELSE 'unpaid' END AS payment_status
 FROM invoices i
-LEFT JOIN (SELECT tenant_id, invoice_id,
+LEFT JOIN (SELECT invoice_id,
                   SUM(ROUND(quantity*unit_price,2)) AS net_amount,
                   SUM(tax_amount) AS tax_amount,
                   SUM(CASE WHEN charge_type='government_fee' THEN ROUND(quantity*unit_price,2) ELSE 0 END) AS government_fee_amount
-           FROM invoice_lines GROUP BY tenant_id, invoice_id) l
-       ON l.tenant_id=i.tenant_id AND l.invoice_id=i.id
-LEFT JOIN (SELECT tenant_id, invoice_id, SUM(amount) AS paid_amount
-           FROM payments WHERE status='recorded' GROUP BY tenant_id, invoice_id) p
-       ON p.tenant_id=i.tenant_id AND p.invoice_id=i.id;
+           FROM invoice_lines GROUP BY invoice_id) l
+       ON l.invoice_id=i.id
+LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid_amount
+           FROM payments WHERE status='recorded' GROUP BY invoice_id) p
+       ON p.invoice_id=i.id;
 
 CREATE SQL SECURITY INVOKER VIEW v_enrollment_credits AS
-SELECT e.tenant_id, e.id AS enrollment_id, e.learner_id,
+SELECT e.id AS enrollment_id, e.learner_id,
        e.included_lessons,
        COALESCE(c.granted_credits,0) AS granted_credits,
        COALESCE(c.purchased_credits,0) AS additional_purchased_credits,
@@ -1354,169 +1164,166 @@ SELECT e.tenant_id, e.id AS enrollment_id, e.learner_id,
        COALESCE(r.reserved_credits,0) AS reserved_credits,
        COALESCE(c.credit_balance,0)-COALESCE(r.reserved_credits,0) AS available_credits
 FROM enrollments e
-LEFT JOIN (SELECT tenant_id,enrollment_id,
+LEFT JOIN (SELECT enrollment_id,
                   SUM(CASE WHEN entry_type='grant' THEN credit_delta ELSE 0 END) AS granted_credits,
                   SUM(CASE WHEN entry_type='purchase' THEN credit_delta ELSE 0 END) AS purchased_credits,
                   SUM(CASE WHEN entry_type='consume' THEN -credit_delta ELSE 0 END) AS consumed_credits,
                   SUM(credit_delta) AS credit_balance
-           FROM lesson_credit_entries GROUP BY tenant_id,enrollment_id) c
-       ON c.tenant_id=e.tenant_id AND c.enrollment_id=e.id
-LEFT JOIN (SELECT tenant_id,enrollment_id,COUNT(*) AS reserved_credits
+           FROM lesson_credit_entries GROUP BY enrollment_id) c
+       ON c.enrollment_id=e.id
+LEFT JOIN (SELECT enrollment_id,COUNT(*) AS reserved_credits
            FROM lessons WHERE counts_toward_credits=TRUE
              AND status IN ('scheduled','confirmed','in_progress','needs_reschedule')
-           GROUP BY tenant_id,enrollment_id) r
-       ON r.tenant_id=e.tenant_id AND r.enrollment_id=e.id;
+           GROUP BY enrollment_id) r
+       ON r.enrollment_id=e.id;
 
 -- Seed data: fictional school, course reference data, fleet and instructor fixtures only.
 START TRANSACTION;
-INSERT INTO tenants (id,name,slug,city,is_demo) VALUES (1,'FirstGear 360 Demo','firstgear-demo','Pune',TRUE);
-INSERT INTO school_settings (tenant_id) VALUES (1);
-INSERT INTO operating_hours (tenant_id,weekday,opens_at,closes_at) VALUES
-(1,1,'06:00:00','20:00:00'),(1,2,'06:00:00','20:00:00'),(1,3,'06:00:00','20:00:00'),
-(1,4,'06:00:00','20:00:00'),(1,5,'06:00:00','20:00:00'),(1,6,'06:00:00','20:00:00'),(1,7,'06:00:00','20:00:00');
-INSERT INTO roles (tenant_id,code,name) VALUES
-(1,'owner','Owner / Admin'),(1,'receptionist','Receptionist'),(1,'learner','Learner'),(1,'instructor','Instructor'),
-(1,'parent','Authorized Parent'),(1,'fleet_manager','Mechanic / Fleet Manager'),(1,'accountant','Accountant');
-INSERT INTO permissions (id,tenant_id,code,module,description) VALUES
-(1,1,'school.manage','settings','Manage school and user permissions'),
-(2,1,'admissions.manage','admissions','Manage enquiries and enrollments'),
-(3,1,'calendar.manage','scheduling','Manage calendar and resource assignments'),
-(4,1,'learning.record','learning','Record lesson assessments'),
-(5,1,'learning.read_own','learning','Read own authorized learner progress'),
-(6,1,'learning.read_authorized','learning','Read explicitly authorized learner progress'),
-(7,1,'fleet.manage','fleet','Manage fleet and maintenance'),
-(8,1,'finance.manage','finance','Manage demo financial records'),
-(9,1,'licence.manage','licence','Manage simulated licence records'),
-(10,1,'reports.read','reports','Read aggregated business reports'),
-(11,1,'finance.read_own','finance','Read own demo financial records');
-INSERT INTO role_permissions (tenant_id,role_id,permission_id) 
-SELECT 1,r.id,p.id FROM roles r JOIN permissions p ON p.tenant_id=r.tenant_id
-WHERE r.tenant_id=1 AND (r.code='owner'
+INSERT INTO school_settings (id,school_name,city) VALUES (1,'FirstGear 360 Demo','Pune');
+INSERT INTO operating_hours (weekday,opens_at,closes_at) VALUES
+(1,'06:00:00','20:00:00'),(2,'06:00:00','20:00:00'),(3,'06:00:00','20:00:00'),
+(4,'06:00:00','20:00:00'),(5,'06:00:00','20:00:00'),(6,'06:00:00','20:00:00'),(7,'06:00:00','20:00:00');
+INSERT INTO roles (code,name) VALUES
+('owner','Owner / Admin'),('receptionist','Receptionist'),('learner','Learner'),('instructor','Instructor'),
+('fleet_manager','Mechanic / Fleet Manager'),('accountant','Accountant');
+INSERT INTO permissions (id,code,module,description) VALUES
+(1,'school.manage','settings','Manage school and user permissions'),
+(2,'admissions.manage','admissions','Manage enquiries and enrollments'),
+(3,'calendar.manage','scheduling','Manage calendar and resource assignments'),
+(4,'learning.record','learning','Record lesson assessments'),
+(5,'learning.read_own','learning','Read own authorized learner progress'),
+(7,'fleet.manage','fleet','Manage fleet and maintenance'),
+(8,'finance.manage','finance','Manage demo financial records'),
+(9,'licence.manage','licence','Manage simulated licence records'),
+(10,'reports.read','reports','Read aggregated business reports'),
+(11,'finance.read_own','finance','Read own demo financial records');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE (r.code='owner'
 OR (r.code='receptionist' AND p.code IN ('admissions.manage','calendar.manage','licence.manage','finance.manage'))
 OR (r.code='instructor' AND p.code='learning.record')
 OR (r.code='learner' AND p.code IN ('learning.read_own','finance.read_own'))
-OR (r.code='parent' AND p.code='learning.read_authorized')
 OR (r.code='fleet_manager' AND p.code='fleet.manage')
 OR (r.code='accountant' AND p.code IN ('finance.manage','reports.read')));
-INSERT INTO courses (id,tenant_id,code,name,vehicle_type,base_price,included_lessons,lesson_duration_minutes,pricing_model,includes_licence_service,includes_home_pickup) VALUES
-(1,1,'TWO_WHEELER','Two-Wheeler','scooter',3500,10,30,'package',FALSE,FALSE),
-(2,1,'CAR_LEARNER','Car Learner','car',7500,20,45,'package',FALSE,TRUE),
-(3,1,'CAR_LICENCE','Car + Licence','car',10500,20,45,'package',TRUE,TRUE),
-(4,1,'REFRESHER','Refresher','car',700,0,60,'per_lesson',FALSE,FALSE);
-INSERT INTO course_components (tenant_id,course_id,component_type,name,quantity,duration_minutes) VALUES
-(1,1,'practical','Riding lessons',10,30),(1,1,'road_signs','Road signs class',1,NULL),
-(1,2,'practical','Driving lessons',20,45),(1,2,'home_pickup','Home pickup',NULL,NULL),
-(1,2,'theory','Theory classes',NULL,NULL),(1,2,'simulator','Simulator sessions',4,NULL),
-(1,3,'practical','Driving lessons',20,45),(1,3,'home_pickup','Home pickup',NULL,NULL),
-(1,3,'theory','Theory classes',NULL,NULL),(1,3,'simulator','Simulator sessions',4,NULL),
-(1,3,'licence_assistance','Licence administration',1,NULL),(1,3,'test_vehicle','Test-day vehicle',1,NULL),
-(1,4,'practical','Refresher lessons',NULL,60);
-INSERT INTO skills (tenant_id,code,name) VALUES
-(1,'steering','Steering control'),(1,'clutch','Clutch control'),(1,'braking','Braking'),
-(1,'gears','Gear changing'),(1,'observation','Observation'),(1,'traffic_awareness','Traffic awareness'),
-(1,'reverse_parking','Reverse parking'),(1,'hill_start','Hill start'),(1,'confidence','Confidence');
+INSERT INTO courses (id,code,name,vehicle_type,base_price,included_lessons,lesson_duration_minutes,pricing_model,includes_licence_service,includes_home_pickup) VALUES
+(1,'TWO_WHEELER','Two-Wheeler','scooter',3500,10,30,'package',FALSE,FALSE),
+(2,'CAR_LEARNER','Car Learner','car',7500,20,45,'package',FALSE,TRUE),
+(3,'CAR_LICENCE','Car + Licence','car',10500,20,45,'package',TRUE,TRUE),
+(4,'REFRESHER','Refresher','car',700,0,60,'per_lesson',FALSE,FALSE);
+INSERT INTO course_components (course_id,component_type,name,quantity,duration_minutes) VALUES
+(1,'practical','Riding lessons',10,30),(1,'road_signs','Road signs class',1,NULL),
+(2,'practical','Driving lessons',20,45),(2,'home_pickup','Home pickup',NULL,NULL),
+(2,'theory','Theory classes',NULL,NULL),(2,'simulator','Simulator sessions',4,NULL),
+(3,'practical','Driving lessons',20,45),(3,'home_pickup','Home pickup',NULL,NULL),
+(3,'theory','Theory classes',NULL,NULL),(3,'simulator','Simulator sessions',4,NULL),
+(3,'licence_assistance','Licence administration',1,NULL),(3,'test_vehicle','Test-day vehicle',1,NULL),
+(4,'practical','Refresher lessons',NULL,60);
+INSERT INTO skills (code,name) VALUES
+('steering','Steering control'),('clutch','Clutch control'),('braking','Braking'),
+('gears','Gear changing'),('observation','Observation'),('traffic_awareness','Traffic awareness'),
+('reverse_parking','Reverse parking'),('hill_start','Hill start'),('confidence','Confidence');
 
-INSERT INTO instructors (id,tenant_id,employee_code,full_name,gender,can_teach_car,can_teach_scooter) VALUES
-(1,1,'INS-01','Demo Instructor A','man',TRUE,FALSE),
-(2,1,'INS-02','Demo Instructor B','woman',TRUE,FALSE),
-(3,1,'INS-03','Demo Instructor C','man',TRUE,FALSE),
-(4,1,'INS-04','Demo Instructor D','woman',TRUE,FALSE),
-(5,1,'INS-05','Demo Instructor E','man',TRUE,FALSE),
-(6,1,'INS-06','Demo Instructor F','woman',TRUE,FALSE),
-(7,1,'INS-07','Demo Instructor G','man',TRUE,TRUE),
-(8,1,'INS-08','Demo Instructor H','woman',TRUE,TRUE),
-(9,1,'INS-09','Demo Instructor I','man',FALSE,TRUE),
-(10,1,'INS-10','Demo Instructor J','man',FALSE,TRUE);
-INSERT INTO vehicles (id,tenant_id,vehicle_code,name,registration_number,vehicle_type,dual_control) VALUES
-(1,1,'CAR-01','Car 1','DEMO-CAR-01','car',TRUE),
-(2,1,'CAR-02','Car 2','DEMO-CAR-02','car',TRUE),
-(3,1,'CAR-03','Car 3','DEMO-CAR-03','car',TRUE),
-(4,1,'CAR-04','Car 4','DEMO-CAR-04','car',TRUE),
-(5,1,'CAR-05','Car 5','DEMO-CAR-05','car',TRUE),
-(6,1,'CAR-06','Car 6','DEMO-CAR-06','car',TRUE),
-(7,1,'CAR-07','Car 7','DEMO-CAR-07','car',TRUE),
-(8,1,'CAR-08','Car 8','DEMO-CAR-08','car',TRUE),
-(9,1,'CAR-09','Car 9','DEMO-CAR-09','car',TRUE),
-(10,1,'CAR-10','Car 10','DEMO-CAR-10','car',TRUE),
-(11,1,'CAR-11','Car 11','DEMO-CAR-11','car',TRUE),
-(12,1,'CAR-12','Car 12','DEMO-CAR-12','car',TRUE),
-(13,1,'SCOOTER-01','Scooter 1','DEMO-SCOOTER-01','scooter',FALSE),
-(14,1,'SCOOTER-02','Scooter 2','DEMO-SCOOTER-02','scooter',FALSE),
-(15,1,'SCOOTER-03','Scooter 3','DEMO-SCOOTER-03','scooter',FALSE),
-(16,1,'SCOOTER-04','Scooter 4','DEMO-SCOOTER-04','scooter',FALSE),
-(17,1,'SCOOTER-05','Scooter 5','DEMO-SCOOTER-05','scooter',FALSE),
-(18,1,'SCOOTER-06','Scooter 6','DEMO-SCOOTER-06','scooter',FALSE);
-INSERT INTO instructor_shifts (tenant_id,instructor_id,weekday,shift_name,starts_at,ends_at,effective_from) VALUES
- (1,1,1,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,1,2,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,1,3,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,1,4,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,1,5,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,1,6,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,1,7,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,2,1,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,2,2,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,2,3,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,2,4,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,2,5,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,2,6,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,2,7,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,3,1,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,3,2,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,3,3,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,3,4,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,3,5,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,3,6,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,3,7,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,4,1,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,4,2,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,4,3,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,4,4,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,4,5,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,4,6,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,4,7,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,5,1,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,5,2,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,5,3,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,5,4,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,5,5,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,5,6,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,5,7,'Morning','06:00:00','13:00:00','2026-01-01'),
- (1,6,1,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,6,2,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,6,3,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,6,4,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,6,5,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,6,6,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,6,7,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,7,1,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,7,2,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,7,3,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,7,4,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,7,5,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,7,6,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,7,7,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,8,1,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,8,2,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,8,3,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,8,4,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,8,5,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,8,6,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,8,7,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,9,1,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,9,2,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,9,3,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,9,4,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,9,5,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,9,6,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,9,7,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,10,1,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,10,2,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,10,3,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,10,4,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,10,5,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,10,6,'Evening','13:00:00','20:00:00','2026-01-01'),
- (1,10,7,'Evening','13:00:00','20:00:00','2026-01-01');
+INSERT INTO instructors (id,employee_code,full_name,gender,can_teach_car,can_teach_scooter) VALUES
+(1,'INS-01','Demo Instructor A','man',TRUE,FALSE),
+(2,'INS-02','Demo Instructor B','woman',TRUE,FALSE),
+(3,'INS-03','Demo Instructor C','man',TRUE,FALSE),
+(4,'INS-04','Demo Instructor D','woman',TRUE,FALSE),
+(5,'INS-05','Demo Instructor E','man',TRUE,FALSE),
+(6,'INS-06','Demo Instructor F','woman',TRUE,FALSE),
+(7,'INS-07','Demo Instructor G','man',TRUE,TRUE),
+(8,'INS-08','Demo Instructor H','woman',TRUE,TRUE),
+(9,'INS-09','Demo Instructor I','man',FALSE,TRUE),
+(10,'INS-10','Demo Instructor J','man',FALSE,TRUE);
+INSERT INTO vehicles (id,vehicle_code,name,registration_number,vehicle_type,dual_control) VALUES
+(1,'CAR-01','Car 1','DEMO-CAR-01','car',TRUE),
+(2,'CAR-02','Car 2','DEMO-CAR-02','car',TRUE),
+(3,'CAR-03','Car 3','DEMO-CAR-03','car',TRUE),
+(4,'CAR-04','Car 4','DEMO-CAR-04','car',TRUE),
+(5,'CAR-05','Car 5','DEMO-CAR-05','car',TRUE),
+(6,'CAR-06','Car 6','DEMO-CAR-06','car',TRUE),
+(7,'CAR-07','Car 7','DEMO-CAR-07','car',TRUE),
+(8,'CAR-08','Car 8','DEMO-CAR-08','car',TRUE),
+(9,'CAR-09','Car 9','DEMO-CAR-09','car',TRUE),
+(10,'CAR-10','Car 10','DEMO-CAR-10','car',TRUE),
+(11,'CAR-11','Car 11','DEMO-CAR-11','car',TRUE),
+(12,'CAR-12','Car 12','DEMO-CAR-12','car',TRUE),
+(13,'SCOOTER-01','Scooter 1','DEMO-SCOOTER-01','scooter',FALSE),
+(14,'SCOOTER-02','Scooter 2','DEMO-SCOOTER-02','scooter',FALSE),
+(15,'SCOOTER-03','Scooter 3','DEMO-SCOOTER-03','scooter',FALSE),
+(16,'SCOOTER-04','Scooter 4','DEMO-SCOOTER-04','scooter',FALSE),
+(17,'SCOOTER-05','Scooter 5','DEMO-SCOOTER-05','scooter',FALSE),
+(18,'SCOOTER-06','Scooter 6','DEMO-SCOOTER-06','scooter',FALSE);
+INSERT INTO instructor_shifts (instructor_id,weekday,shift_name,starts_at,ends_at,effective_from) VALUES
+ (1,1,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (1,2,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (1,3,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (1,4,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (1,5,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (1,6,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (1,7,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (2,1,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (2,2,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (2,3,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (2,4,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (2,5,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (2,6,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (2,7,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (3,1,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (3,2,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (3,3,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (3,4,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (3,5,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (3,6,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (3,7,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (4,1,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (4,2,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (4,3,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (4,4,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (4,5,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (4,6,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (4,7,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (5,1,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (5,2,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (5,3,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (5,4,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (5,5,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (5,6,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (5,7,'Morning','06:00:00','13:00:00','2026-01-01'),
+ (6,1,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (6,2,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (6,3,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (6,4,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (6,5,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (6,6,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (6,7,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (7,1,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (7,2,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (7,3,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (7,4,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (7,5,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (7,6,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (7,7,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (8,1,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (8,2,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (8,3,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (8,4,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (8,5,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (8,6,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (8,7,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (9,1,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (9,2,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (9,3,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (9,4,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (9,5,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (9,6,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (9,7,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (10,1,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (10,2,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (10,3,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (10,4,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (10,5,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (10,6,'Evening','13:00:00','20:00:00','2026-01-01'),
+ (10,7,'Evening','13:00:00','20:00:00','2026-01-01');
 COMMIT;
 
 -- Integration notes (not implemented here):
@@ -1530,6 +1337,5 @@ COMMIT;
 -- 5. Track eligibility/expiry and ensure linked RTO calendar slot matches learner/enrollment; no real RTO calls.
 -- 6. Enforce same-entity relationship consistency for optional cross-links, valid status transitions,
 --    verified documents, quiz correctness, and immutable financial/audit history in application permissions.
--- 7. Use SELECT filters scoped by tenant_id and enforce role/parent access in the service.
 -- 8. Only the three requested log tables are retained. Entity ids are polymorphic and intentionally not foreign keys.
 
