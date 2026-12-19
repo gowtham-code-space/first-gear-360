@@ -1,0 +1,20 @@
+{
+  "name": "odoo-kochi2-starter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Day 0 reusable full-stack starter configuration for the Odoo ERP hackathon",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "start:server": "npm --prefix server run start",
+    "build:client": "npm --prefix client run build",
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "prisma:validate": "npm --prefix server run prisma:validate",
+    "prisma:generate": "npm --prefix server run prisma:generate",
+    "prisma:migrate": "npm --prefix server run prisma:migrate",
+    "prisma:seed": "npm --prefix server run prisma:seed",
+    "test:server": "npm --prefix server test",
+    "skills:restore": "npx --yes skills install --frozen-lockfile"
+  }
+}
