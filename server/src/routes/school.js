@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { env } from '../config/env.js';
 import { registerAdministration } from '../feature/administration/administration.routes.js';
 import { registerAdmissions } from '../feature/admissions/admissions.routes.js';
+import { registerDocuments } from '../feature/documents/documents.routes.js';
 import { registerFinance } from '../feature/finance/finance.routes.js';
 import { registerFleet } from '../feature/fleet/fleet.routes.js';
 import { registerLearning } from '../feature/learning/learning.routes.js';
@@ -38,6 +39,7 @@ export function createSchoolApiRouter() {
   const api = { router, browse, catalog, command, searchLimiter };
   registerAdministration(api);
   registerAdmissions(api);
+  registerDocuments(api);
   registerFinance(api);
   registerFleet(api);
   registerLearning(api);

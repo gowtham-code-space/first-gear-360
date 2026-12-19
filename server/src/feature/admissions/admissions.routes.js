@@ -58,7 +58,7 @@ export function registerAdmissions({ catalog, browse, command }) {
   command('/learners/:id/verify-eligibility', admissions, learnerEligibilityBody, controllers.learnerEligibility);
   browse('/enrollments', [admissions, 'learning.read_own'], enrollmentsResource);
   command('/enrollments', admissions, enrollmentCreateBody, controllers.enrollmentCreate);
-  browse('/learner-documents', admissions, learnerDocumentsResource);
+  browse('/learner-documents', [admissions, 'learning.read_own'], learnerDocumentsResource);
   command('/enrollments/:id/documents', admissions, documentRegisterBody, controllers.documentRegister);
   command('/learner-documents/:id/review', admissions, documentReviewBody, controllers.documentReview);
   command('/enrollments/:id/activate', admissions, enrollmentActivateBody, controllers.enrollmentActivate);

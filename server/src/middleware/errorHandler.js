@@ -28,6 +28,14 @@ function normalizeError(err) {
     return ApiError.unauthorized('Invalid or expired authentication token');
   }
 
+  if (err?.type === 'entity.too.large') {
+    return new ApiError(413, 'Request body exceeds the upload limit');
+  }
+
+  if (err?.type === 'encoding.unsupported') {
+    return new ApiError(415, 'Compressed request bodies are unsupported');
+  }
+
   if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
     return ApiError.badRequest('Malformed JSON request payload');
   }

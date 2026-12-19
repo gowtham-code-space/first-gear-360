@@ -36,3 +36,18 @@ CREATE TABLE `command_receipts` (
   PRIMARY KEY (tenant_id, user_id, command_name, request_key),
   CONSTRAINT fk_receipt_user FOREIGN KEY (tenant_id, user_id) REFERENCES users(tenant_id, id)
 );
+
+CREATE TABLE `document_files` (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  tenant_id BIGINT NOT NULL,
+  learner_document_id BIGINT,
+  vehicle_document_id BIGINT,
+  content MEDIUMBLOB NOT NULL,
+  file_name VARCHAR(255) NOT NULL,
+  media_type VARCHAR(100) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_file_learner_document (tenant_id, learner_document_id),
+  UNIQUE KEY uq_file_vehicle_document (tenant_id, vehicle_document_id),
+  CONSTRAINT fk_file_learner FOREIGN KEY (tenant_id, learner_document_id) REFERENCES learner_documents(tenant_id, id) ON DELETE CASCADE,
+  CONSTRAINT fk_file_vehicle FOREIGN KEY (tenant_id, vehicle_document_id) REFERENCES vehicle_documents(tenant_id, id) ON DELETE CASCADE
+);
