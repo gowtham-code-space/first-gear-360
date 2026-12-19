@@ -19,6 +19,11 @@ export const lessonAssessmentBody = z.strictObject({
 export const practiceTestsCreateBody = z.strictObject({ title: text(150), category: z.enum([...categories, 'mixed']), duration_minutes: smallInt.min(1).nullish(),
     passing_score: percent, is_active: z.boolean().optional() });
 
+export const practiceTestEditBody = patch({
+  title: text(150), category: z.enum([...categories, 'mixed']), duration_minutes: smallInt.min(1).nullable(),
+  passing_score: percent, is_active: z.boolean(),
+});
+
 export const questionCreateBody = z.strictObject({
   category: z.enum(categories), question_text: text(4000), explanation: text(4000).optional(),
   options: z.array(text(1000)).min(2).max(8), correct_option: z.number().int().min(0).max(7),
@@ -35,5 +40,7 @@ export const practiceSubmitBody = z.strictObject({
 });
 
 export const feedbackCreateBody = z.strictObject({
-  rating: z.number().int().min(1).max(5), comment: text(3500).optional(),
+  rating: z.number().int().min(1).max(5), comment: text(3500).optional(), instructor_id: id.optional(),
 });
+
+export const feedbackReviewBody = z.strictObject({ status: z.enum(['reviewed', 'archived']).default('reviewed') });

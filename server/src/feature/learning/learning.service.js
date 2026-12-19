@@ -2,7 +2,7 @@ import { prisma } from '../../config/prisma.js';
 import { insert, one, requireRow, sql, update } from '../../db/repository.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { audit, lockTenant } from '../../shared/school/school.model.js';
-import { listAttemptQuestions } from './learning.model.js';
+import { findAttemptUsingQuestion, findCompletedLessonWithInstructor, listAttemptQuestions, listAttemptReview } from './learning.model.js';
 
 export async function lessonAssessment(db, actor, body, lessonId) {
   const lesson = await requireRow(db, 'lessons', actor.tenantId, lessonId, true);
@@ -26,16 +26,47 @@ export async function lessonAssessment(db, actor, body, lessonId) {
 export async function questionCreate(db, actor, body) {
   const { options, correct_option, ...question } = body;
   const questionId = await insert(db, 'questions', { tenant_id: actor.tenantId, ...question });
-  for (const [index, option] of options.entries()) {
-    await insert(db, 'question_options', {
-      tenant_id: actor.tenantId, question_id: questionId, option_text: option,
-      display_order: index + 1, is_correct: index === correct_option,
-    });
-  }
+  await writeOptions(db, actor.tenantId, questionId, options, correct_option);
   return { id: questionId };
 }
 
+async function writeOptions(db, tenantId, questionId, options, correctOption) {
+  for (const [index, option] of options.entries()) {
+    await insert(db, 'question_options', {
+      tenant_id: tenantId, question_id: questionId, option_text: option,
+      display_order: index + 1, is_correct: index === correctOption,
+    });
+  }
+}
+
+export async function questionEdit(db, actor, body, questionId) {
+  await lockTenant(db, actor.tenantId);
+  await requireRow(db, 'questions', actor.tenantId, questionId, true);
+  if (await findAttemptUsingQuestion(db, actor.tenantId, questionId)) {
+    throw ApiError.conflict('Create a new question to preserve existing practice reviews');
+  }
+  const { options, correct_option, ...question } = body;
+  await update(db, 'questions', actor.tenantId, questionId, question);
+  await db.$executeRaw(sql`DELETE FROM question_options WHERE tenant_id = ${actor.tenantId} AND question_id = ${questionId}`);
+  await writeOptions(db, actor.tenantId, questionId, options, correct_option);
+  await audit(db, actor, 'questions', questionId, 'update');
+  return { id: questionId };
+}
+
+export async function practiceTestEdit(db, actor, body, testId) {
+  await lockTenant(db, actor.tenantId);
+  await requireRow(db, 'practice_tests', actor.tenantId, testId, true);
+  if (body.passing_score !== undefined || body.duration_minutes !== undefined) {
+    const used = await one(db, sql`SELECT id FROM practice_attempts WHERE tenant_id = ${actor.tenantId} AND practice_test_id = ${testId} LIMIT 1`);
+    if (used) throw ApiError.conflict('Create a new test to change the time limit or passing score');
+  }
+  await update(db, 'practice_tests', actor.tenantId, testId, body);
+  await audit(db, actor, 'practice_tests', testId, 'update');
+  return { id: testId };
+}
+
 export async function testQuestionAdd(db, actor, body, testId) {
+  await lockTenant(db, actor.tenantId);
   await requireRow(db, 'practice_tests', actor.tenantId, testId, true);
   const used = await one(db, sql`SELECT id FROM practice_attempts WHERE tenant_id = ${actor.tenantId} AND practice_test_id = ${testId} LIMIT 1`);
   if (used) throw ApiError.conflict('A test with attempts must be versioned as a new test before changing questions');
@@ -45,6 +76,7 @@ export async function testQuestionAdd(db, actor, body, testId) {
 }
 
 export async function practiceStart(db, actor, _body, testId) {
+  await lockTenant(db, actor.tenantId);
   const test = await requireRow(db, 'practice_tests', actor.tenantId, testId, true);
   const profile = await one(db, sql`SELECT id FROM learners WHERE tenant_id = ${actor.tenantId}
     AND user_id = ${actor.userId} AND status = 'active'`);
@@ -74,6 +106,15 @@ const ownAttempt = async (db, actor, attemptId, lock = false) => {
 export async function getPracticeQuestions(actor, attemptId) {
   const attempt = await ownAttempt(prisma, actor, attemptId);
   return listAttemptQuestions(actor, attempt);
+}
+
+export async function getPracticeReview(actor, attemptId, db = prisma) {
+  const attempt = actor.permissions.has('school.manage')
+    ? await requireRow(db, 'practice_attempts', actor.tenantId, attemptId)
+    : await ownAttempt(db, actor, attemptId);
+  if (attempt.status !== 'submitted') throw ApiError.conflict('Submit the attempt before reviewing answers');
+  const answers = await listAttemptReview(db, actor.tenantId, attempt);
+  return { ...attempt, answers };
 }
 
 export async function practiceSubmit(db, actor, body, attemptId) {
@@ -123,7 +164,27 @@ export async function feedbackCreate(db, actor, body, enrollmentId) {
   const profile = await requireRow(db, 'learners', actor.tenantId, enrollment.learner_id);
   if (profile.user_id !== actor.userId || profile.status !== 'active') throw ApiError.notFound('Enrolment not found');
   if (!['active', 'completed'].includes(enrollment.status)) throw ApiError.conflict('Enrolment is unavailable for feedback');
+  if (body.instructor_id &&
+      !await findCompletedLessonWithInstructor(db, actor.tenantId, enrollmentId, BigInt(body.instructor_id))) {
+    throw ApiError.conflict('Feedback requires a completed lesson with this instructor');
+  }
   return { id: await insert(db, 'feedback', {
     tenant_id: actor.tenantId, learner_id: profile.id, enrollment_id: enrollmentId, ...body,
   }) };
+}
+
+export async function feedbackReview(db, actor, body, feedbackId) {
+  const feedback = await requireRow(db, 'feedback', actor.tenantId, feedbackId, true);
+  if (!actor.permissions.has('admissions.manage') && !actor.permissions.has('school.manage')) {
+    if (!feedback.instructor_id || body.status === 'archived') throw ApiError.notFound('Feedback not found');
+    const instructor = await requireRow(db, 'instructors', actor.tenantId, feedback.instructor_id);
+    if (instructor.user_id !== actor.userId) throw ApiError.notFound('Feedback not found');
+  }
+  if (body.status !== feedback.status) {
+    const expected = body.status === 'reviewed' ? 'submitted' : 'reviewed';
+    if (feedback.status !== expected) throw ApiError.conflict('Invalid feedback transition');
+    await update(db, 'feedback', actor.tenantId, feedbackId, { status: body.status });
+    await audit(db, actor, 'feedback', feedbackId, 'update');
+  }
+  return { id: feedbackId, status: body.status };
 }

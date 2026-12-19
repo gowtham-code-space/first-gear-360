@@ -6,11 +6,13 @@ import {
   skillsEditBody,
   lessonAssessmentBody,
   practiceTestsCreateBody,
+  practiceTestEditBody,
   questionCreateBody,
   testQuestionAddBody,
   practiceStartBody,
   practiceSubmitBody,
   feedbackCreateBody,
+  feedbackReviewBody,
 } from './learning.validation.js';
 import {
   skillsResource,
@@ -46,11 +48,15 @@ export function registerLearning({ router, catalog, browse, command }) {
   browse('/question-options', school, questionOptionsResource);
   browse('/practice-test-questions', school, practiceTestQuestionsResource);
   command('/questions', school, questionCreateBody, controllers.questionCreate);
+  command('/questions/:id/edit', school, questionCreateBody, controllers.questionEdit);
+  command('/practice-tests/:id/edit', school, practiceTestEditBody, controllers.practiceTestEdit);
   command('/practice-tests/:id/questions', school, testQuestionAddBody, controllers.testQuestionAdd);
   browse('/practice-attempts', [school, learner], practiceAttemptsResource);
   command('/practice-tests/:id/attempts', learner, practiceStartBody, controllers.practiceStart);
   router.get('/practice-attempts/:id/questions', requirePermission(learner), validate({ params }), controllers.practiceQuestions);
   command('/practice-attempts/:id/submit', learner, practiceSubmitBody, controllers.practiceSubmit);
-  browse('/feedback', [school, learner], feedbackResource);
+  router.get('/practice-attempts/:id/review', requirePermission(school, learner), validate({ params }), controllers.practiceReview);
+  browse('/feedback', [school, learner, learning, 'admissions.manage'], feedbackResource);
   command('/enrollments/:id/feedback', learner, feedbackCreateBody, controllers.feedbackCreate);
+  command('/feedback/:id/review', [school, learning, 'admissions.manage'], feedbackReviewBody, controllers.feedbackReview);
 }
