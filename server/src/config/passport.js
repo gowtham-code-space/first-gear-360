@@ -2,7 +2,7 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { env, isGoogleOAuthConfigured } from './env.js';
 import { logger } from './logger.js';
-import { authService } from '../modules/auth/auth.service.js';
+import { authService } from '../feature/auth/auth.service.js';
 import { ApiError } from '../utils/ApiError.js';
 
 export function configurePassport() {

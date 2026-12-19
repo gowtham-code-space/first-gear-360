@@ -42,7 +42,7 @@ export const authController = {
         data: { accessToken, user },
       });
     } catch (error) {
-      res.clearCookie(env.COOKIE_NAME, getRefreshCookieOptions(env));
+      if (error.statusCode !== 409) res.clearCookie(env.COOKIE_NAME, getRefreshCookieOptions(env));
       throw error;
     }
   },
@@ -59,7 +59,7 @@ export const authController = {
   },
 
   async getMe(req, res) {
-    const user = await authService.getCurrentUser(req.user.id);
+    const user = await authService.getCurrentUser(req.user.id, req.user.tenantId);
     return sendSuccess(res, {
       message: 'Current user fetched',
       data: { user },
@@ -67,7 +67,7 @@ export const authController = {
   },
 
   async listSessions(req, res) {
-    const sessions = await authService.listSessions(req.user.id);
+    const sessions = await authService.listSessions(req.user.id, req.user.tenantId);
     return sendSuccess(res, {
       message: 'Active sessions fetched',
       data: { sessions },
@@ -76,7 +76,7 @@ export const authController = {
 
   async revokeSession(req, res) {
     const { sessionId } = req.validated.params;
-    await authService.revokeSession(sessionId, req.user.id);
+    await authService.revokeSession(sessionId, req.user.id, req.user.tenantId);
     return sendSuccess(res, {
       message: 'Session revoked',
       data: {},

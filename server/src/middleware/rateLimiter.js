@@ -10,6 +10,7 @@ export function createRateLimiter({
   max = env.RATE_LIMIT_MAX,
   message = 'Too many requests, please try again later',
   skip,
+  keyGenerator,
 } = {}) {
   return rateLimit({
     windowMs,
@@ -17,6 +18,7 @@ export function createRateLimiter({
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip,
+    ...(keyGenerator && { keyGenerator }),
     handler: (_req, res) => {
       return res.status(429).json({
         success: false,

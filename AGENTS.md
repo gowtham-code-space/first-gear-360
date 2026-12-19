@@ -179,6 +179,22 @@ access.
 Keep API contracts explicit and consistent. Coordinate changes to an
 endpoint with its frontend consumers.
 
+### Backend feature folders
+
+Keep current and new backend features in `server/src/feature/<feature-name>/`.
+Use the same feature name in each of these five files.
+
+- `<feature-name>.routes.js` declares endpoints and attaches middleware.
+- `<feature-name>.controller.js` reads request data, calls services, and formats HTTP responses.
+- `<feature-name>.validation.js` owns feature-level Zod schemas.
+- `<feature-name>.model.js` owns feature-specific Prisma queries, projections, and persistence operations. It serves the repository role in the responsibility flow above.
+- `<feature-name>.service.js` owns business rules, authorization tied to records, and transaction orchestration.
+
+Keep the shared Prisma schema in `server/prisma/schema.prisma`. Reuse
+cross-feature configuration, middleware, and database helpers.
+Compose feature routers in `server/src/routes/` and preserve API
+contracts when moving existing endpoints.
+
 ------------------------------------------------------------------------
 
 ## 5. Installed project-local skills

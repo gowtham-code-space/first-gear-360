@@ -1,9 +1,10 @@
 import { sendSuccess } from '../../utils/response.js';
 import { healthService } from './health.service.js';
+import { livenessSchema, readinessSchema } from './health.validation.js';
 
 export const healthController = {
   liveness(_req, res) {
-    const payload = healthService.getLiveness();
+    const payload = livenessSchema.parse(healthService.getLiveness());
     return sendSuccess(res, {
       message: 'Service is healthy',
       data: payload,
@@ -11,7 +12,7 @@ export const healthController = {
   },
 
   async readiness(_req, res) {
-    const report = await healthService.getReadiness();
+    const report = readinessSchema.parse(await healthService.getReadiness());
     if (!report.ready) {
       return res.status(503).json({
         success: false,

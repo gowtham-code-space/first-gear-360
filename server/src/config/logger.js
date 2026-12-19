@@ -22,6 +22,12 @@ export const logger = pino({
 
 export const httpLogger = pinoHttp({
   logger,
+  serializers: {
+    req(req) {
+      req.url = req.url?.split('?')[0];
+      return req;
+    },
+  },
   genReqId: (req, res) => {
     const existing = req.headers['x-request-id'];
     const id = typeof existing === 'string' && existing.trim() ? existing.trim() : crypto.randomUUID();

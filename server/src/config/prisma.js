@@ -2,25 +2,13 @@ import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { PrismaClient } from '@prisma/client';
 import { env } from './env.js';
 import { logger } from './logger.js';
+import { databaseOptions } from './database.js';
 
 const globalForPrisma = globalThis;
 
-function buildMySqlAdapterConfig(databaseUrl) {
-  const parsed = new URL(databaseUrl);
-  return {
-    host: parsed.hostname || 'localhost',
-    port: parsed.port ? Number(parsed.port) : 3306,
-    user: decodeURIComponent(parsed.username || ''),
-    password: decodeURIComponent(parsed.password || ''),
-    database: parsed.pathname ? parsed.pathname.replace(/^\//, '') : '',
-    connectionLimit: 5,
-    connectTimeout: 2000,
-  };
-}
-
 const adapter =
   globalForPrisma.__prismaMariaDbAdapter ||
-  new PrismaMariaDb(buildMySqlAdapterConfig(env.DATABASE_URL));
+  new PrismaMariaDb(databaseOptions());
 
 export const prisma =
   globalForPrisma.__prismaClient ||
@@ -35,21 +23,16 @@ if (env.NODE_ENV !== 'production') {
 }
 
 export async function connectDatabase() {
-  await prisma.$queryRaw`SELECT 1`;
+  await verifyDatabaseSchema();
   logger.info('MySQL connection verified');
 }
 
-export async function checkDatabaseHealth() {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    return { status: 'up' };
-  } catch (error) {
-    logger.warn({ err: error }, 'Database health check failed');
-    return {
-      status: 'down',
-      error: error?.meta?.driverAdapterError?.cause?.originalMessage || 'Database connection failed',
-    };
-  }
+export async function verifyDatabaseSchema() {
+  await prisma.$queryRaw`SELECT t.id FROM tenants t
+    LEFT JOIN command_receipts c ON c.tenant_id = t.id
+    LEFT JOIN refresh_sessions s ON s.tenant_id = t.id
+    LEFT JOIN oauth_identities o ON o.tenant_id = t.id
+    LIMIT 1`;
 }
 
 export async function disconnectDatabase() {

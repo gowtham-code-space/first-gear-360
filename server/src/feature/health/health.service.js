@@ -1,5 +1,5 @@
 import { env } from '../../config/env.js';
-import { checkDatabaseHealth } from '../../config/prisma.js';
+import { checkDatabaseHealth } from './health.model.js';
 
 export const healthService = {
   getLiveness() {

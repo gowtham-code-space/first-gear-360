@@ -43,6 +43,10 @@ function normalizeError(err) {
   if (err?.code === 'P2025') {
     return ApiError.notFound('Requested record was not found');
   }
+  const driverCode = Number(err?.meta?.code ?? err?.meta?.driverAdapterError?.cause?.originalCode);
+  if ([1062, 1451, 1452, 3819, 4025, 8231, 1205, 1213, 9007].includes(driverCode) || err?.code === 'P2003') {
+    return ApiError.conflict('The request conflicts with existing records or a database constraint');
+  }
 
   return null;
 }

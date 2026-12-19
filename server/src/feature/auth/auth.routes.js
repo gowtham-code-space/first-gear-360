@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import passport from 'passport';
 import { env } from '../../config/env.js';
 import { ensureGoogleOAuthEnabled } from '../../config/passport.js';
@@ -7,8 +8,17 @@ import { authenticate, authorize } from '../../middleware/auth.js';
 import { createRateLimiter } from '../../middleware/rateLimiter.js';
 import { validate } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
+import { ApiError } from '../../utils/ApiError.js';
 import { authController } from './auth.controller.js';
-import { sessionParamsSchema } from './auth.schema.js';
+import { sessionParamsSchema } from './auth.validation.js';
+
+const stateCookie = 'google_oauth_state';
+const stateOptions = {
+  path: '/api/v1/auth/google/callback',
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: env.NODE_ENV === 'production',
+};
 
 export function createAuthRouter({ authLimiter } = {}) {
   const router = Router();
@@ -24,17 +34,30 @@ export function createAuthRouter({ authLimiter } = {}) {
     '/google',
     limiter,
     ensureGoogleOAuthEnabled,
-    passport.authenticate('google', {
-      scope: ['profile', 'email'],
-      session: false,
-      prompt: 'select_account',
-    })
+    (req, res, next) => {
+      const state = randomBytes(32).toString('base64url');
+      res.cookie(stateCookie, state, { ...stateOptions, maxAge: 10 * 60 * 1000 });
+      passport.authenticate('google', {
+        scope: ['profile', 'email'], session: false, prompt: 'select_account', state,
+      })(req, res, next);
+    }
   );
 
   router.get(
     '/google/callback',
     limiter,
     ensureGoogleOAuthEnabled,
+    (req, res, next) => {
+      const sent = req.query.state;
+      const stored = req.cookies[stateCookie];
+      res.clearCookie(stateCookie, stateOptions);
+      if (typeof sent !== 'string' || typeof stored !== 'string'
+          || !/^[A-Za-z0-9_-]{43}$/.test(sent) || !/^[A-Za-z0-9_-]{43}$/.test(stored)
+          || !timingSafeEqual(Buffer.from(sent), Buffer.from(stored))) {
+        return next(ApiError.unauthorized('Invalid sign-in state'));
+      }
+      next();
+    },
     passport.authenticate('google', {
       session: false,
       failureRedirect: `${env.CLIENT_URL}/login?error=oauth_failed`,

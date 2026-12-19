@@ -36,6 +36,7 @@ export function signAccessToken(user) {
       sub: user.id,
       email: user.email,
       role: user.role,
+      ...(user.tenantId && { tid: user.tenantId }),
       type: AUTH_CONSTANTS.ACCESS_TOKEN_TYPE,
     },
     env.JWT_ACCESS_SECRET,

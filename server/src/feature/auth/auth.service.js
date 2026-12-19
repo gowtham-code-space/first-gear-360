@@ -9,7 +9,7 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from '../../utils/jwt.js';
-import { authRepository } from './auth.repository.js';
+import { authRepository } from './auth.model.js';
 
 export function sanitizeUser(user) {
   return {
@@ -18,6 +18,7 @@ export function sanitizeUser(user) {
     name: user.name,
     avatarUrl: user.avatarUrl,
     role: user.role,
+    tenantId: user.tenantId,
     isActive: user.isActive,
     lastLoginAt: user.lastLoginAt,
     createdAt: user.createdAt,
@@ -31,8 +32,8 @@ function getRefreshExpiryDate() {
 export const authService = {
   async resolveGoogleUser(profile) {
     const email = profile?.emails?.[0]?.value;
-    if (!email) {
-      throw ApiError.badRequest('Google account did not return an email address');
+    if (!email || !profile?.id || (profile.emails[0].verified ?? profile._json?.email_verified) !== true) {
+      throw ApiError.forbidden('Google account requires a verified email address');
     }
 
     const user = await authRepository.upsertGoogleUser({
@@ -62,6 +63,7 @@ export const authService = {
       tokenHash: hashToken(refreshToken),
       familyId,
       userId: user.id,
+      tenantId: user.tenantId,
       userAgent: metadata.userAgent,
       ipAddress: metadata.ipAddress,
       expiresAt: getRefreshExpiryDate(),
@@ -92,6 +94,9 @@ export const authService = {
     if (!storedToken) {
       throw ApiError.unauthorized('Refresh session was not found');
     }
+    if (payload.sub !== storedToken.userId || payload.familyId !== storedToken.familyId) {
+      throw ApiError.unauthorized('Refresh session does not match the token');
+    }
 
     // Reuse detection: if an already-rotated or revoked token is presented, revoke the entire family
     if (storedToken.revokedAt !== null) {
@@ -119,17 +124,19 @@ export const authService = {
       familyId: payload.familyId || storedToken.familyId,
     });
 
-    await authRepository.rotateRefreshToken({
+    const rotated = await authRepository.rotateRefreshToken({
       oldTokenId: storedToken.id,
       newTokenData: {
         tokenHash: hashToken(newRefreshToken),
         familyId: storedToken.familyId,
         userId: storedToken.userId,
+        tenantId: storedToken.tenantId,
         userAgent: metadata.userAgent ?? storedToken.userAgent,
         ipAddress: metadata.ipAddress ?? storedToken.ipAddress,
         expiresAt: getRefreshExpiryDate(),
       },
     });
+    if (!rotated) throw ApiError.conflict('Refresh token was already rotated');
 
     return {
       accessToken: newAccessToken,
@@ -148,21 +155,21 @@ export const authService = {
     }
   },
 
-  async getCurrentUser(userId) {
-    const found = await authRepository.findUserById(userId);
+  async getCurrentUser(userId, tenantId) {
+    const found = await authRepository.findUserById(userId, tenantId);
     if (!found || !found.isActive) {
       throw ApiError.unauthorized('User not found or inactive');
     }
     return sanitizeUser(found);
   },
 
-  listSessions(userId) {
-    return authRepository.listActiveUserSessions(userId);
+  listSessions(userId, tenantId) {
+    return authRepository.listActiveUserSessions(userId, tenantId);
   },
 
-  async revokeSession(sessionId, userId) {
-    const result = await authRepository.revokeSessionByIdForUser(sessionId, userId);
-    if (result.count === 0) {
+  async revokeSession(sessionId, userId, tenantId) {
+    const count = await authRepository.revokeSessionByIdForUser(sessionId, userId, tenantId);
+    if (count === 0) {
       throw ApiError.notFound('Active session not found');
     }
   },

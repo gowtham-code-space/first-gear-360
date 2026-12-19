@@ -12,8 +12,9 @@ import { createApiRouter } from './routes/index.js';
 export function createApp({ apiLimiter, authLimiter } = {}) {
   const app = express();
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.TRUST_PROXY_HOPS || false);
   app.disable('x-powered-by');
+  app.set('json replacer', (_key, value) => typeof value === 'bigint' ? value.toString() : value);
 
   app.use(helmet());
   app.use(

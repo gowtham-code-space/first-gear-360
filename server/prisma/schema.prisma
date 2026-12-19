@@ -6,43 +6,1357 @@ datasource db {
   provider = "mysql"
 }
 
-enum UserRole {
-  ADMIN
-  MANAGER
-  USER
+model activity_logs {
+  id          BigInt   @id @default(autoincrement())
+  tenant_id   BigInt
+  user_id     BigInt?
+  action      String   @db.VarChar(100)
+  module      String   @db.VarChar(50)
+  entity_type String   @db.VarChar(50)
+  entity_id   BigInt?
+  description String   @db.VarChar(500)
+  metadata    Json?
+  ip_address  String?  @db.VarChar(45)
+  created_at  DateTime @default(now())
+  tenants     tenants  @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_activity_logs_1")
+  users       users?   @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_activity_logs_2")
+
+  @@unique([tenant_id, id], map: "uq_activity_logs_2")
+  @@index([tenant_id, created_at], map: "ix_activity_logs_3")
+  @@index([tenant_id, entity_type, entity_id], map: "ix_activity_logs_4")
+  @@index([tenant_id, user_id], map: "ix_activity_logs_5")
 }
 
-model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  name          String?
-  avatarUrl     String?
-  role          UserRole       @default(USER)
-  googleId      String?        @unique
-  isActive      Boolean        @default(true)
-  lastLoginAt   DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  refreshTokens RefreshToken[]
+model audit_logs {
+  id          BigInt   @id @default(autoincrement())
+  tenant_id   BigInt
+  user_id     BigInt?
+  entity_type String   @db.VarChar(50)
+  entity_id   BigInt
+  operation   String   @db.VarChar(20)
+  old_values  Json?
+  new_values  Json?
+  reason      String?  @db.VarChar(255)
+  created_at  DateTime @default(now())
+  tenants     tenants  @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_audit_logs_1")
+  users       users?   @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_audit_logs_2")
 
-  @@index([role])
-  @@index([isActive])
+  @@unique([tenant_id, id], map: "uq_audit_logs_2")
+  @@index([tenant_id, entity_type, entity_id], map: "ix_audit_logs_3")
+  @@index([tenant_id, user_id], map: "ix_audit_logs_4")
 }
 
-model RefreshToken {
-  id                String    @id @default(cuid())
-  tokenHash         String    @unique
-  familyId          String
-  userId            String
-  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userAgent         String?
-  ipAddress         String?
-  expiresAt         DateTime
-  revokedAt         DateTime?
-  replacedByTokenId String?
-  createdAt         DateTime  @default(now())
+model breakdown_affected_lessons {
+  id                                                                          BigInt     @id @default(autoincrement())
+  tenant_id                                                                   BigInt
+  breakdown_id                                                                BigInt
+  lesson_id                                                                   BigInt
+  replacement_vehicle_id                                                      BigInt?
+  replacement_lesson_id                                                       BigInt?
+  resolution_status                                                           String     @default("pending") @db.VarChar(25)
+  resolved_at                                                                 DateTime?
+  created_at                                                                  DateTime   @default(now())
+  updated_at                                                                  DateTime   @default(now())
+  tenants                                                                     tenants    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdown_affected_lessons_1")
+  breakdowns                                                                  breakdowns @relation(fields: [tenant_id, breakdown_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdown_affected_lessons_2")
+  lessons_breakdown_affected_lessons_tenant_id_lesson_idTolessons             lessons    @relation("breakdown_affected_lessons_tenant_id_lesson_idTolessons", fields: [tenant_id, lesson_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdown_affected_lessons_3")
+  vehicles                                                                    vehicles?  @relation(fields: [tenant_id, replacement_vehicle_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdown_affected_lessons_4")
+  lessons_breakdown_affected_lessons_tenant_id_replacement_lesson_idTolessons lessons?   @relation("breakdown_affected_lessons_tenant_id_replacement_lesson_idTolessons", fields: [tenant_id, replacement_lesson_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdown_affected_lessons_5")
 
-  @@index([userId])
-  @@index([familyId])
-  @@index([expiresAt])
+  @@unique([tenant_id, id], map: "uq_breakdown_affected_lessons_2")
+  @@unique([tenant_id, breakdown_id, lesson_id], map: "uq_breakdown_affected_lessons_3")
+  @@index([tenant_id, lesson_id], map: "ix_breakdown_affected_lessons_4")
+  @@index([tenant_id, replacement_vehicle_id], map: "ix_breakdown_affected_lessons_5")
+  @@index([tenant_id, replacement_lesson_id], map: "ix_breakdown_affected_lessons_6")
+}
+
+model breakdowns {
+  id                                                     BigInt                       @id @default(autoincrement())
+  tenant_id                                              BigInt
+  vehicle_id                                             BigInt
+  reported_by                                            BigInt?
+  assigned_mechanic_id                                   BigInt?
+  reported_at                                            DateTime
+  issue_description                                      String                       @db.Text
+  severity                                               String                       @db.VarChar(20)
+  image_storage_key                                      String?                      @db.VarChar(500)
+  status                                                 String                       @default("reported") @db.VarChar(20)
+  resolved_at                                            DateTime?
+  resolution                                             String?                      @db.Text
+  created_at                                             DateTime                     @default(now())
+  updated_at                                             DateTime                     @default(now())
+  breakdown_affected_lessons                             breakdown_affected_lessons[]
+  tenants                                                tenants                      @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdowns_1")
+  vehicles                                               vehicles                     @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdowns_2")
+  users_breakdowns_tenant_id_reported_byTousers          users?                       @relation("breakdowns_tenant_id_reported_byTousers", fields: [tenant_id, reported_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdowns_3")
+  users_breakdowns_tenant_id_assigned_mechanic_idTousers users?                       @relation("breakdowns_tenant_id_assigned_mechanic_idTousers", fields: [tenant_id, assigned_mechanic_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_breakdowns_4")
+  maintenance_jobs                                       maintenance_jobs[]
+
+  @@unique([tenant_id, id], map: "uq_breakdowns_2")
+  @@unique([tenant_id, id, vehicle_id], map: "uq_breakdowns_3")
+  @@index([tenant_id, vehicle_id, reported_at], map: "ix_breakdowns_4")
+  @@index([tenant_id, status, reported_at], map: "ix_breakdowns_5")
+  @@index([tenant_id, reported_by], map: "ix_breakdowns_6")
+  @@index([tenant_id, assigned_mechanic_id], map: "ix_breakdowns_7")
+}
+
+model command_receipts {
+  tenant_id     BigInt
+  user_id       BigInt
+  command_name  String   @db.VarChar(64)
+  request_key   String   @db.VarChar(100)
+  request_hash  String   @db.Char(64)
+  response_json Json?
+  created_at    DateTime @default(now())
+  users         users    @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_receipt_user")
+
+  @@id([tenant_id, user_id, command_name, request_key])
+}
+
+model course_components {
+  id               BigInt   @id @default(autoincrement())
+  tenant_id        BigInt
+  course_id        BigInt
+  component_type   String   @db.VarChar(30)
+  name             String   @db.VarChar(150)
+  quantity         Int?     @db.UnsignedSmallInt
+  duration_minutes Int?     @db.UnsignedSmallInt
+  created_at       DateTime @default(now())
+  tenants          tenants  @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_course_components_1")
+  courses          courses  @relation(fields: [tenant_id, course_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_course_components_2")
+
+  @@unique([tenant_id, id], map: "uq_course_components_2")
+  @@unique([tenant_id, course_id, component_type], map: "uq_course_components_3")
+}
+
+model courses {
+  id                       BigInt              @id @default(autoincrement())
+  tenant_id                BigInt
+  code                     String              @db.VarChar(40)
+  name                     String              @db.VarChar(120)
+  vehicle_type             String              @db.VarChar(20)
+  description              String?             @db.Text
+  base_price               Decimal             @db.Decimal(12, 2)
+  included_lessons         Int                 @default(0) @db.UnsignedSmallInt
+  lesson_duration_minutes  Int                 @db.UnsignedSmallInt
+  pricing_model            String              @db.VarChar(20)
+  includes_licence_service Boolean             @default(false)
+  includes_home_pickup     Boolean             @default(false)
+  is_active                Boolean             @default(true)
+  created_at               DateTime            @default(now())
+  updated_at               DateTime            @default(now())
+  course_components        course_components[]
+  tenants                  tenants             @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_courses_1")
+  enquiries                enquiries[]
+  enrollments              enrollments[]
+  invoice_lines            invoice_lines[]
+
+  @@unique([tenant_id, id], map: "uq_courses_2")
+  @@unique([tenant_id, code], map: "uq_courses_3")
+}
+
+model enquiries {
+  id                   BigInt          @id @default(autoincrement())
+  tenant_id            BigInt
+  learner_id           BigInt?
+  full_name            String          @db.VarChar(150)
+  phone                String          @db.VarChar(25)
+  email                String?         @db.VarChar(254)
+  source               String          @db.VarChar(20)
+  interested_course_id BigInt?
+  assigned_staff_id    BigInt?
+  preferred_time       DateTime?       @db.Time(0)
+  pickup_location      String?         @db.VarChar(500)
+  has_learner_licence  Boolean?
+  next_followup_at     DateTime?
+  status               String          @default("new") @db.VarChar(30)
+  created_at           DateTime        @default(now())
+  updated_at           DateTime        @default(now())
+  tenants              tenants         @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enquiries_1")
+  learners             learners?       @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enquiries_2")
+  courses              courses?        @relation(fields: [tenant_id, interested_course_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enquiries_3")
+  users                users?          @relation(fields: [tenant_id, assigned_staff_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enquiries_4")
+  enquiry_notes        enquiry_notes[]
+  enrollments          enrollments?
+  lessons              lessons[]
+
+  @@unique([tenant_id, id], map: "uq_enquiries_2")
+  @@index([tenant_id, status, created_at], map: "ix_enquiries_3")
+  @@index([tenant_id, phone], map: "ix_enquiries_4")
+  @@index([tenant_id, next_followup_at], map: "ix_enquiries_5")
+  @@index([tenant_id, learner_id], map: "ix_enquiries_6")
+  @@index([tenant_id, interested_course_id], map: "ix_enquiries_7")
+  @@index([tenant_id, assigned_staff_id], map: "ix_enquiries_8")
+}
+
+model enquiry_notes {
+  id             BigInt    @id @default(autoincrement())
+  tenant_id      BigInt
+  enquiry_id     BigInt
+  author_user_id BigInt?
+  note           String    @db.Text
+  created_at     DateTime  @default(now())
+  tenants        tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enquiry_notes_1")
+  enquiries      enquiries @relation(fields: [tenant_id, enquiry_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_enquiry_notes_2")
+  users          users?    @relation(fields: [tenant_id, author_user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enquiry_notes_3")
+
+  @@unique([tenant_id, id], map: "uq_enquiry_notes_2")
+  @@index([tenant_id, enquiry_id, created_at], map: "ix_enquiry_notes_3")
+  @@index([tenant_id, author_user_id], map: "ix_enquiry_notes_4")
+}
+
+model enrollments {
+  id                       BigInt                  @id @default(autoincrement())
+  tenant_id                BigInt
+  learner_id               BigInt
+  course_id                BigInt
+  enquiry_id               BigInt?
+  enrollment_code          String                  @db.VarChar(40)
+  enrolled_at              DateTime                @default(now())
+  agreed_price             Decimal                 @db.Decimal(12, 2)
+  included_lessons         Int                     @db.UnsignedSmallInt
+  lesson_duration_minutes  Int                     @db.UnsignedSmallInt
+  preferred_time           DateTime?               @db.Time(0)
+  pickup_location          String?                 @db.VarChar(500)
+  preferred_instructor_id  BigInt?
+  prefers_woman_instructor Boolean                 @default(false)
+  payment_plan             String                  @default("installment") @db.VarChar(20)
+  documents_status         String                  @default("pending") @db.VarChar(20)
+  signed_at                DateTime?
+  status                   String                  @default("draft") @db.VarChar(20)
+  completed_at             DateTime?
+  created_at               DateTime                @default(now())
+  updated_at               DateTime                @default(now())
+  tenants                  tenants                 @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrollments_1")
+  learners                 learners                @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrollments_2")
+  courses                  courses                 @relation(fields: [tenant_id, course_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrollments_3")
+  enquiries                enquiries?              @relation(fields: [tenant_id, enquiry_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrollments_4")
+  instructors              instructors?            @relation(fields: [tenant_id, preferred_instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrollments_5")
+  feedback                 feedback[]
+  invoices                 invoices[]
+  learner_documents        learner_documents[]
+  lesson_credit_entries    lesson_credit_entries[]
+  lessons                  lessons[]
+  licence_records          licence_records[]
+
+  @@unique([tenant_id, id], map: "uq_enrollments_2")
+  @@unique([tenant_id, enrollment_code], map: "uq_enrollments_3")
+  @@unique([tenant_id, enquiry_id], map: "uq_enrollments_4")
+  @@unique([tenant_id, id, learner_id], map: "uq_enrollments_5")
+  @@index([tenant_id, learner_id, status], map: "ix_enrollments_6")
+  @@index([tenant_id, course_id, enrolled_at], map: "ix_enrollments_7")
+  @@index([tenant_id, preferred_instructor_id], map: "ix_enrollments_8")
+}
+
+model expenses {
+  id                  BigInt            @id @default(autoincrement())
+  tenant_id           BigInt
+  vehicle_id          BigInt?
+  maintenance_job_id  BigInt?
+  recorded_by         BigInt?
+  category            String            @db.VarChar(30)
+  description         String            @db.VarChar(255)
+  amount              Decimal           @db.Decimal(12, 2)
+  expense_date        DateTime          @db.Date
+  litres              Decimal?          @db.Decimal(10, 2)
+  odometer_km         Decimal?          @db.Decimal(12, 1)
+  receipt_storage_key String?           @db.VarChar(500)
+  status              String            @default("recorded") @db.VarChar(20)
+  created_at          DateTime          @default(now())
+  updated_at          DateTime          @default(now())
+  tenants             tenants           @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expenses_1")
+  vehicles            vehicles?         @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expenses_2")
+  maintenance_jobs    maintenance_jobs? @relation(fields: [tenant_id, maintenance_job_id, vehicle_id], references: [tenant_id, id, vehicle_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expenses_3")
+  users               users?            @relation(fields: [tenant_id, recorded_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expenses_4")
+  payroll_items       payroll_items?
+
+  @@unique([tenant_id, id], map: "uq_expenses_2")
+  @@index([tenant_id, expense_date, category], map: "ix_expenses_3")
+  @@index([tenant_id, vehicle_id, expense_date], map: "ix_expenses_4")
+  @@index([tenant_id, maintenance_job_id, vehicle_id], map: "ix_expenses_5")
+  @@index([tenant_id, recorded_by], map: "ix_expenses_6")
+}
+
+model feedback {
+  id            BigInt       @id @default(autoincrement())
+  tenant_id     BigInt
+  learner_id    BigInt
+  enrollment_id BigInt
+  instructor_id BigInt?
+  rating        Int          @db.UnsignedTinyInt
+  comment       String?      @db.Text
+  status        String       @default("submitted") @db.VarChar(20)
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @default(now())
+  tenants       tenants      @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_feedback_1")
+  learners      learners     @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_feedback_2")
+  enrollments   enrollments  @relation(fields: [tenant_id, enrollment_id, learner_id], references: [tenant_id, id, learner_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_feedback_3")
+  instructors   instructors? @relation(fields: [tenant_id, instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_feedback_4")
+
+  @@unique([tenant_id, id], map: "uq_feedback_2")
+  @@unique([tenant_id, enrollment_id], map: "uq_feedback_3")
+  @@index([tenant_id, learner_id], map: "ix_feedback_4")
+  @@index([tenant_id, enrollment_id, learner_id], map: "ix_feedback_5")
+  @@index([tenant_id, instructor_id], map: "ix_feedback_6")
+}
+
+model instructor_attendance {
+  id              BigInt      @id @default(autoincrement())
+  tenant_id       BigInt
+  instructor_id   BigInt
+  attendance_date DateTime    @db.Date
+  check_in_at     DateTime?
+  check_out_at    DateTime?
+  status          String      @db.VarChar(20)
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @default(now())
+  tenants         tenants     @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_attendance_1")
+  instructors     instructors @relation(fields: [tenant_id, instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_attendance_2")
+
+  @@unique([tenant_id, id], map: "uq_instructor_attendance_2")
+  @@unique([tenant_id, instructor_id, attendance_date], map: "uq_instructor_attendance_3")
+}
+
+model instructor_leaves {
+  id            BigInt      @id @default(autoincrement())
+  tenant_id     BigInt
+  instructor_id BigInt
+  starts_at     DateTime
+  ends_at       DateTime
+  reason        String?     @db.VarChar(255)
+  status        String      @default("pending") @db.VarChar(20)
+  approved_by   BigInt?
+  created_at    DateTime    @default(now())
+  updated_at    DateTime    @default(now())
+  tenants       tenants     @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_leaves_1")
+  instructors   instructors @relation(fields: [tenant_id, instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_leaves_2")
+  users         users?      @relation(fields: [tenant_id, approved_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_leaves_3")
+
+  @@unique([tenant_id, id], map: "uq_instructor_leaves_2")
+  @@index([tenant_id, instructor_id, starts_at, ends_at], map: "ix_instructor_leaves_3")
+  @@index([tenant_id, approved_by], map: "ix_instructor_leaves_4")
+}
+
+model instructor_shifts {
+  id              BigInt      @id @default(autoincrement())
+  tenant_id       BigInt
+  instructor_id   BigInt
+  weekday         Int         @db.UnsignedTinyInt
+  shift_name      String      @db.VarChar(40)
+  starts_at       DateTime    @db.Time(0)
+  ends_at         DateTime    @db.Time(0)
+  effective_from  DateTime    @db.Date
+  effective_until DateTime?   @db.Date
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @default(now())
+  tenants         tenants     @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_shifts_1")
+  instructors     instructors @relation(fields: [tenant_id, instructor_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_instructor_shifts_2")
+
+  @@unique([tenant_id, id], map: "uq_instructor_shifts_2")
+  @@index([tenant_id, instructor_id, weekday, effective_from], map: "ix_instructor_shifts_3")
+}
+
+model instructors {
+  id                    BigInt                  @id @default(autoincrement())
+  tenant_id             BigInt
+  user_id               BigInt?
+  employee_code         String                  @db.VarChar(40)
+  full_name             String                  @db.VarChar(150)
+  phone                 String?                 @db.VarChar(25)
+  email                 String?                 @db.VarChar(254)
+  gender                String?                 @db.VarChar(20)
+  can_teach_car         Boolean                 @default(false)
+  can_teach_scooter     Boolean                 @default(false)
+  experience_years      Int                     @default(0) @db.UnsignedSmallInt
+  hourly_rate           Decimal                 @default(0) @db.Decimal(12, 2)
+  status                String                  @default("active") @db.VarChar(20)
+  created_at            DateTime                @default(now())
+  updated_at            DateTime                @default(now())
+  enrollments           enrollments[]
+  feedback              feedback[]
+  instructor_attendance instructor_attendance[]
+  instructor_leaves     instructor_leaves[]
+  instructor_shifts     instructor_shifts[]
+  tenants               tenants                 @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructors_1")
+  users                 users?                  @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructors_2")
+  learners              learners[]
+  lesson_assessments    lesson_assessments[]
+  lessons               lessons[]
+  payroll_items         payroll_items[]
+  vehicle_usage         vehicle_usage[]
+  vehicles              vehicles[]
+
+  @@unique([tenant_id, id], map: "uq_instructors_2")
+  @@unique([tenant_id, employee_code], map: "uq_instructors_3")
+  @@unique([tenant_id, user_id], map: "uq_instructors_4")
+  @@index([tenant_id, status], map: "ix_instructors_5")
+}
+
+model invoice_installments {
+  id                 BigInt     @id @default(autoincrement())
+  tenant_id          BigInt
+  invoice_id         BigInt
+  installment_number Int        @db.UnsignedSmallInt
+  due_on             DateTime   @db.Date
+  amount             Decimal    @db.Decimal(12, 2)
+  created_at         DateTime   @default(now())
+  updated_at         DateTime   @default(now())
+  tenants            tenants    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoice_installments_1")
+  invoices           invoices   @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoice_installments_2")
+  payments           payments[]
+
+  @@unique([tenant_id, id], map: "uq_invoice_installments_2")
+  @@unique([tenant_id, invoice_id, installment_number], map: "uq_invoice_installments_3")
+  @@unique([tenant_id, id, invoice_id], map: "uq_invoice_installments_4")
+  @@index([tenant_id, due_on], map: "ix_invoice_installments_5")
+}
+
+model invoice_lines {
+  id          BigInt   @id @default(autoincrement())
+  tenant_id   BigInt
+  invoice_id  BigInt
+  course_id   BigInt?
+  lesson_id   BigInt?
+  charge_type String   @db.VarChar(30)
+  description String   @db.VarChar(255)
+  quantity    Decimal  @default(1) @db.Decimal(10, 2)
+  unit_price  Decimal  @db.Decimal(12, 2)
+  tax_rate    Decimal? @db.Decimal(5, 2)
+  tax_amount  Decimal  @default(0) @db.Decimal(12, 2)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @default(now())
+  tenants     tenants  @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoice_lines_1")
+  invoices    invoices @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoice_lines_2")
+  courses     courses? @relation(fields: [tenant_id, course_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoice_lines_3")
+  lessons     lessons? @relation(fields: [tenant_id, lesson_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoice_lines_4")
+
+  @@unique([tenant_id, id], map: "uq_invoice_lines_2")
+  @@index([tenant_id, invoice_id], map: "ix_invoice_lines_3")
+  @@index([tenant_id, course_id], map: "ix_invoice_lines_4")
+  @@index([tenant_id, lesson_id], map: "ix_invoice_lines_5")
+}
+
+model invoices {
+  id                   BigInt                 @id @default(autoincrement())
+  tenant_id            BigInt
+  learner_id           BigInt
+  enrollment_id        BigInt?
+  invoice_number       String                 @db.VarChar(50)
+  invoice_type         String                 @db.VarChar(25)
+  issued_on            DateTime               @db.Date
+  due_on               DateTime?              @db.Date
+  currency             String                 @default("INR") @db.Char(3)
+  status               String                 @default("draft") @db.VarChar(20)
+  issued_by            BigInt?
+  created_at           DateTime               @default(now())
+  updated_at           DateTime               @default(now())
+  invoice_installments invoice_installments[]
+  invoice_lines        invoice_lines[]
+  tenants              tenants                @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoices_1")
+  learners             learners               @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoices_2")
+  enrollments          enrollments?           @relation(fields: [tenant_id, enrollment_id, learner_id], references: [tenant_id, id, learner_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoices_3")
+  users                users?                 @relation(fields: [tenant_id, issued_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_invoices_4")
+  payments             payments[]
+
+  @@unique([tenant_id, id], map: "uq_invoices_2")
+  @@unique([tenant_id, invoice_number], map: "uq_invoices_3")
+  @@index([tenant_id, learner_id, issued_on], map: "ix_invoices_4")
+  @@index([tenant_id, status, due_on], map: "ix_invoices_5")
+  @@index([tenant_id, enrollment_id, learner_id], map: "ix_invoices_6")
+  @@index([tenant_id, issued_by], map: "ix_invoices_7")
+}
+
+model learner_documents {
+  id                                                   BigInt       @id @default(autoincrement())
+  tenant_id                                            BigInt
+  learner_id                                           BigInt
+  enrollment_id                                        BigInt?
+  document_type                                        String       @db.VarChar(30)
+  file_name                                            String       @db.VarChar(255)
+  storage_key                                          String       @db.VarChar(500)
+  mime_type                                            String?      @db.VarChar(100)
+  uploaded_by                                          BigInt?
+  verified_by                                          BigInt?
+  verified_at                                          DateTime?
+  status                                               String       @default("pending") @db.VarChar(20)
+  expiry_date                                          DateTime?    @db.Date
+  created_at                                           DateTime     @default(now())
+  updated_at                                           DateTime     @default(now())
+  tenants                                              tenants      @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learner_documents_1")
+  learners                                             learners     @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learner_documents_2")
+  enrollments                                          enrollments? @relation(fields: [tenant_id, enrollment_id, learner_id], references: [tenant_id, id, learner_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learner_documents_3")
+  users_learner_documents_tenant_id_uploaded_byTousers users?       @relation("learner_documents_tenant_id_uploaded_byTousers", fields: [tenant_id, uploaded_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learner_documents_4")
+  users_learner_documents_tenant_id_verified_byTousers users?       @relation("learner_documents_tenant_id_verified_byTousers", fields: [tenant_id, verified_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learner_documents_5")
+
+  @@unique([tenant_id, id], map: "uq_learner_documents_2")
+  @@index([tenant_id, learner_id, document_type], map: "ix_learner_documents_3")
+  @@index([tenant_id, enrollment_id, learner_id], map: "ix_learner_documents_4")
+  @@index([tenant_id, uploaded_by], map: "ix_learner_documents_5")
+  @@index([tenant_id, verified_by], map: "ix_learner_documents_6")
+}
+
+model learner_parent_access {
+  id                                                          BigInt    @id @default(autoincrement())
+  tenant_id                                                   BigInt
+  learner_id                                                  BigInt
+  parent_user_id                                              BigInt
+  can_view_progress                                           Boolean   @default(true)
+  can_view_fees                                               Boolean   @default(false)
+  granted_by                                                  BigInt
+  granted_at                                                  DateTime  @default(now())
+  revoked_at                                                  DateTime?
+  created_at                                                  DateTime  @default(now())
+  updated_at                                                  DateTime  @default(now())
+  tenants                                                     tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learner_parent_access_1")
+  learners                                                    learners  @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_learner_parent_access_2")
+  users_learner_parent_access_tenant_id_parent_user_idTousers users     @relation("learner_parent_access_tenant_id_parent_user_idTousers", fields: [tenant_id, parent_user_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_learner_parent_access_3")
+  users_learner_parent_access_tenant_id_granted_byTousers     users     @relation("learner_parent_access_tenant_id_granted_byTousers", fields: [tenant_id, granted_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learner_parent_access_4")
+
+  @@unique([tenant_id, id], map: "uq_learner_parent_access_2")
+  @@unique([tenant_id, learner_id, parent_user_id], map: "uq_learner_parent_access_3")
+  @@index([tenant_id, parent_user_id], map: "ix_learner_parent_access_4")
+  @@index([tenant_id, granted_by], map: "ix_learner_parent_access_5")
+}
+
+model learners {
+  id                                                      BigInt                  @id @default(autoincrement())
+  tenant_id                                               BigInt
+  user_id                                                 BigInt?
+  learner_code                                            String                  @db.VarChar(40)
+  full_name                                               String                  @db.VarChar(150)
+  dob                                                     DateTime?               @db.Date
+  phone                                                   String?                 @db.VarChar(25)
+  email                                                   String?                 @db.VarChar(254)
+  address                                                 String?                 @db.VarChar(500)
+  emergency_contact_name                                  String?                 @db.VarChar(150)
+  emergency_contact_phone                                 String?                 @db.VarChar(25)
+  pickup_location                                         String?                 @db.VarChar(500)
+  preferred_time                                          DateTime?               @db.Time(0)
+  preferred_instructor_id                                 BigInt?
+  prefers_woman_instructor                                Boolean                 @default(false)
+  eligibility_status                                      String                  @default("pending") @db.VarChar(20)
+  eligibility_verified_by                                 BigInt?
+  eligibility_verified_at                                 DateTime?
+  status                                                  String                  @default("active") @db.VarChar(20)
+  created_at                                              DateTime                @default(now())
+  updated_at                                              DateTime                @default(now())
+  enquiries                                               enquiries[]
+  enrollments                                             enrollments[]
+  feedback                                                feedback[]
+  invoices                                                invoices[]
+  learner_documents                                       learner_documents[]
+  learner_parent_access                                   learner_parent_access[]
+  tenants                                                 tenants                 @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learners_1")
+  users_learners_tenant_id_user_idTousers                 users?                  @relation("learners_tenant_id_user_idTousers", fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learners_2")
+  instructors                                             instructors?            @relation(fields: [tenant_id, preferred_instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learners_3")
+  users_learners_tenant_id_eligibility_verified_byTousers users?                  @relation("learners_tenant_id_eligibility_verified_byTousers", fields: [tenant_id, eligibility_verified_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_learners_4")
+  lessons                                                 lessons[]
+  licence_records                                         licence_records[]
+  practice_attempts                                       practice_attempts[]
+  vehicle_usage                                           vehicle_usage[]
+
+  @@unique([tenant_id, id], map: "uq_learners_2")
+  @@unique([tenant_id, learner_code], map: "uq_learners_3")
+  @@unique([tenant_id, user_id], map: "uq_learners_4")
+  @@index([tenant_id, full_name], map: "ix_learners_5")
+  @@index([tenant_id, phone], map: "ix_learners_6")
+  @@index([tenant_id, status], map: "ix_learners_7")
+  @@index([tenant_id, preferred_instructor_id], map: "ix_learners_8")
+  @@index([tenant_id, eligibility_verified_by], map: "ix_learners_9")
+}
+
+model lesson_assessments {
+  id                BigInt          @id @default(autoincrement())
+  tenant_id         BigInt
+  lesson_id         BigInt
+  instructor_id     BigInt
+  feedback          String?         @db.Text
+  improvement_areas String?         @db.Text
+  next_lesson_focus String?         @db.Text
+  readiness         String?         @db.VarChar(30)
+  assessed_at       DateTime        @default(now())
+  created_at        DateTime        @default(now())
+  updated_at        DateTime        @default(now())
+  tenants           tenants         @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lesson_assessments_1")
+  lessons           lessons         @relation(fields: [tenant_id, lesson_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lesson_assessments_2")
+  instructors       instructors     @relation(fields: [tenant_id, instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lesson_assessments_3")
+  skill_ratings     skill_ratings[]
+
+  @@unique([tenant_id, id], map: "uq_lesson_assessments_2")
+  @@unique([tenant_id, lesson_id], map: "uq_lesson_assessments_3")
+  @@index([tenant_id, instructor_id], map: "ix_lesson_assessments_4")
+}
+
+model lesson_credit_entries {
+  id              BigInt      @id @default(autoincrement())
+  tenant_id       BigInt
+  enrollment_id   BigInt
+  lesson_id       BigInt?
+  entry_type      String      @db.VarChar(20)
+  credit_delta    Int         @db.SmallInt
+  idempotency_key String      @db.VarChar(100)
+  reason          String?     @db.VarChar(255)
+  created_by      BigInt?
+  created_at      DateTime    @default(now())
+  tenants         tenants     @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lesson_credit_entries_1")
+  enrollments     enrollments @relation(fields: [tenant_id, enrollment_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lesson_credit_entries_2")
+  lessons         lessons?    @relation(fields: [tenant_id, lesson_id, enrollment_id], references: [tenant_id, id, enrollment_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lesson_credit_entries_3")
+  users           users?      @relation(fields: [tenant_id, created_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lesson_credit_entries_4")
+
+  @@unique([tenant_id, id], map: "uq_lesson_credit_entries_2")
+  @@unique([tenant_id, idempotency_key], map: "uq_lesson_credit_entries_3")
+  @@unique([tenant_id, lesson_id, entry_type], map: "uq_lesson_credit_entries_4")
+  @@index([tenant_id, enrollment_id, created_at], map: "ix_lesson_credit_entries_5")
+  @@index([tenant_id, lesson_id, enrollment_id], map: "ix_lesson_credit_entries_6")
+  @@index([tenant_id, created_by], map: "ix_lesson_credit_entries_7")
+}
+
+model lessons {
+  id                                                                                             BigInt                       @id @default(autoincrement())
+  tenant_id                                                                                      BigInt
+  learner_id                                                                                     BigInt?
+  enquiry_id                                                                                     BigInt?
+  enrollment_id                                                                                  BigInt?
+  instructor_id                                                                                  BigInt?
+  vehicle_id                                                                                     BigInt?
+  lesson_type                                                                                    String                       @db.VarChar(20)
+  starts_at                                                                                      DateTime
+  ends_at                                                                                        DateTime
+  actual_start_at                                                                                DateTime?
+  actual_end_at                                                                                  DateTime?
+  pickup_location                                                                                String?                      @db.VarChar(500)
+  prefers_woman_instructor                                                                       Boolean                      @default(false)
+  counts_toward_credits                                                                          Boolean                      @default(false)
+  status                                                                                         String                       @default("scheduled") @db.VarChar(30)
+  attendance_status                                                                              String?                      @db.VarChar(20)
+  booked_by                                                                                      BigInt?
+  cancelled_at                                                                                   DateTime?
+  cancelled_by                                                                                   BigInt?
+  cancellation_source                                                                            String?                      @db.VarChar(20)
+  cancellation_reason                                                                            String?                      @db.VarChar(255)
+  rescheduled_from_id                                                                            BigInt?
+  notes                                                                                          String?                      @db.Text
+  created_at                                                                                     DateTime                     @default(now())
+  updated_at                                                                                     DateTime                     @default(now())
+  breakdown_affected_lessons_breakdown_affected_lessons_tenant_id_lesson_idTolessons             breakdown_affected_lessons[] @relation("breakdown_affected_lessons_tenant_id_lesson_idTolessons")
+  breakdown_affected_lessons_breakdown_affected_lessons_tenant_id_replacement_lesson_idTolessons breakdown_affected_lessons[] @relation("breakdown_affected_lessons_tenant_id_replacement_lesson_idTolessons")
+  invoice_lines                                                                                  invoice_lines[]
+  lesson_assessments                                                                             lesson_assessments?
+  lesson_credit_entries                                                                          lesson_credit_entries[]
+  tenants                                                                                        tenants                      @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_1")
+  learners                                                                                       learners?                    @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_2")
+  enquiries                                                                                      enquiries?                   @relation(fields: [tenant_id, enquiry_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_3")
+  enrollments                                                                                    enrollments?                 @relation(fields: [tenant_id, enrollment_id, learner_id], references: [tenant_id, id, learner_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_4")
+  instructors                                                                                    instructors?                 @relation(fields: [tenant_id, instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_5")
+  vehicles                                                                                       vehicles?                    @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_6")
+  users_lessons_tenant_id_booked_byTousers                                                       users?                       @relation("lessons_tenant_id_booked_byTousers", fields: [tenant_id, booked_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_7")
+  users_lessons_tenant_id_cancelled_byTousers                                                    users?                       @relation("lessons_tenant_id_cancelled_byTousers", fields: [tenant_id, cancelled_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_8")
+  lessons                                                                                        lessons?                     @relation("lessonsTolessons", fields: [tenant_id, rescheduled_from_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_lessons_9")
+  other_lessons                                                                                  lessons[]                    @relation("lessonsTolessons")
+  rto_tests                                                                                      rto_tests?
+  vehicle_usage                                                                                  vehicle_usage[]
+
+  @@unique([tenant_id, id], map: "uq_lessons_2")
+  @@unique([tenant_id, id, enrollment_id], map: "uq_lessons_3")
+  @@index([tenant_id, enrollment_id, learner_id], map: "ix_lessons_10")
+  @@index([tenant_id, booked_by], map: "ix_lessons_11")
+  @@index([tenant_id, cancelled_by], map: "ix_lessons_12")
+  @@index([tenant_id, rescheduled_from_id], map: "ix_lessons_13")
+  @@index([tenant_id, instructor_id, starts_at, ends_at, status], map: "ix_lessons_4")
+  @@index([tenant_id, vehicle_id, starts_at, ends_at, status], map: "ix_lessons_5")
+  @@index([tenant_id, learner_id, starts_at, ends_at, status], map: "ix_lessons_6")
+  @@index([tenant_id, enrollment_id, status], map: "ix_lessons_7")
+  @@index([tenant_id, starts_at, status], map: "ix_lessons_8")
+  @@index([tenant_id, enquiry_id], map: "ix_lessons_9")
+}
+
+model licence_records {
+  id                        BigInt      @id @default(autoincrement())
+  tenant_id                 BigInt
+  learner_id                BigInt
+  enrollment_id             BigInt
+  assigned_staff_id         BigInt?
+  application_reference     String?     @db.VarChar(100)
+  learner_licence_reference String?     @db.VarChar(100)
+  issued_on                 DateTime?   @db.Date
+  eligible_on               DateTime?   @db.Date
+  expires_on                DateTime?   @db.Date
+  document_status           String      @default("pending") @db.VarChar(20)
+  status                    String      @default("documents_pending") @db.VarChar(35)
+  licence_completed_on      DateTime?   @db.Date
+  remarks                   String?     @db.Text
+  created_at                DateTime    @default(now())
+  updated_at                DateTime    @default(now())
+  tenants                   tenants     @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_licence_records_1")
+  learners                  learners    @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_licence_records_2")
+  enrollments               enrollments @relation(fields: [tenant_id, enrollment_id, learner_id], references: [tenant_id, id, learner_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_licence_records_3")
+  users                     users?      @relation(fields: [tenant_id, assigned_staff_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_licence_records_4")
+  rto_tests                 rto_tests[]
+
+  @@unique([tenant_id, id], map: "uq_licence_records_2")
+  @@unique([tenant_id, enrollment_id], map: "uq_licence_records_3")
+  @@unique([tenant_id, application_reference], map: "uq_licence_records_4")
+  @@index([tenant_id, expires_on, status], map: "ix_licence_records_5")
+  @@index([tenant_id, learner_id], map: "ix_licence_records_6")
+  @@index([tenant_id, enrollment_id, learner_id], map: "ix_licence_records_7")
+  @@index([tenant_id, assigned_staff_id], map: "ix_licence_records_8")
+}
+
+model maintenance_jobs {
+  id                       BigInt      @id @default(autoincrement())
+  tenant_id                BigInt
+  vehicle_id               BigInt
+  breakdown_id             BigInt?
+  assigned_mechanic_id     BigInt?
+  job_type                 String      @db.VarChar(20)
+  description              String      @db.Text
+  scheduled_at             DateTime?
+  started_at               DateTime?
+  completed_at             DateTime?
+  odometer_km              Decimal?    @db.Decimal(12, 1)
+  next_service_date        DateTime?   @db.Date
+  next_service_odometer_km Decimal?    @db.Decimal(12, 1)
+  status                   String      @default("pending") @db.VarChar(20)
+  created_at               DateTime    @default(now())
+  updated_at               DateTime    @default(now())
+  expenses                 expenses[]
+  tenants                  tenants     @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_maintenance_jobs_1")
+  vehicles                 vehicles    @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_maintenance_jobs_2")
+  breakdowns               breakdowns? @relation(fields: [tenant_id, breakdown_id, vehicle_id], references: [tenant_id, id, vehicle_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_maintenance_jobs_3")
+  users                    users?      @relation(fields: [tenant_id, assigned_mechanic_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_maintenance_jobs_4")
+
+  @@unique([tenant_id, id], map: "uq_maintenance_jobs_2")
+  @@unique([tenant_id, id, vehicle_id], map: "uq_maintenance_jobs_3")
+  @@index([tenant_id, vehicle_id, status], map: "ix_maintenance_jobs_4")
+  @@index([tenant_id, scheduled_at], map: "ix_maintenance_jobs_5")
+  @@index([tenant_id, breakdown_id, vehicle_id], map: "ix_maintenance_jobs_6")
+  @@index([tenant_id, assigned_mechanic_id], map: "ix_maintenance_jobs_7")
+}
+
+model notification_preferences {
+  id         BigInt   @id @default(autoincrement())
+  tenant_id  BigInt
+  user_id    BigInt
+  category   String   @db.VarChar(50)
+  channel    String   @db.VarChar(20)
+  enabled    Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now())
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_notification_preferences_1")
+  users      users    @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notification_preferences_2")
+
+  @@unique([tenant_id, id], map: "uq_notification_preferences_2")
+  @@unique([tenant_id, user_id, category, channel], map: "uq_notification_preferences_3")
+}
+
+model notifications {
+  id           BigInt    @id @default(autoincrement())
+  tenant_id    BigInt
+  user_id      BigInt
+  category     String    @db.VarChar(50)
+  channel      String    @default("in_app") @db.VarChar(20)
+  title        String    @db.VarChar(150)
+  message      String    @db.Text
+  entity_type  String?   @db.VarChar(50)
+  entity_id    BigInt?
+  scheduled_at DateTime?
+  sent_at      DateTime?
+  read_at      DateTime?
+  status       String    @default("pending") @db.VarChar(20)
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now())
+  tenants      tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_notifications_1")
+  users        users     @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notifications_2")
+
+  @@unique([tenant_id, id], map: "uq_notifications_2")
+  @@index([tenant_id, user_id, read_at, created_at], map: "ix_notifications_3")
+  @@index([tenant_id, status, scheduled_at], map: "ix_notifications_4")
+}
+
+model oauth_identities {
+  tenant_id        BigInt
+  user_id          BigInt
+  provider         String @db.VarChar(24)
+  provider_subject String @db.VarChar(255)
+  users            users  @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_oauth_user")
+
+  @@id([tenant_id, provider, provider_subject])
+  @@unique([tenant_id, user_id, provider], map: "uq_oauth_user")
+}
+
+model operating_hours {
+  id         BigInt   @id @default(autoincrement())
+  tenant_id  BigInt
+  weekday    Int      @db.UnsignedTinyInt
+  opens_at   DateTime @db.Time(0)
+  closes_at  DateTime @db.Time(0)
+  is_closed  Boolean  @default(false)
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now())
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_operating_hours_1")
+
+  @@unique([tenant_id, id], map: "uq_operating_hours_2")
+  @@unique([tenant_id, weekday], map: "uq_operating_hours_3")
+}
+
+model payments {
+  id                   BigInt                @id @default(autoincrement())
+  tenant_id            BigInt
+  invoice_id           BigInt
+  installment_id       BigInt?
+  recorded_by          BigInt?
+  amount               Decimal               @db.Decimal(12, 2)
+  payment_method       String                @db.VarChar(20)
+  payment_reference    String?               @db.VarChar(100)
+  idempotency_key      String                @db.VarChar(100)
+  paid_at              DateTime
+  status               String                @default("recorded") @db.VarChar(20)
+  notes                String?               @db.VarChar(500)
+  created_at           DateTime              @default(now())
+  updated_at           DateTime              @default(now())
+  tenants              tenants               @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payments_1")
+  invoices             invoices              @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payments_2")
+  invoice_installments invoice_installments? @relation(fields: [tenant_id, installment_id, invoice_id], references: [tenant_id, id, invoice_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payments_3")
+  users                users?                @relation(fields: [tenant_id, recorded_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payments_4")
+
+  @@unique([tenant_id, id], map: "uq_payments_2")
+  @@unique([tenant_id, idempotency_key], map: "uq_payments_3")
+  @@unique([tenant_id, payment_method, payment_reference], map: "uq_payments_4")
+  @@index([tenant_id, invoice_id, paid_at], map: "ix_payments_5")
+  @@index([tenant_id, paid_at, status], map: "ix_payments_6")
+  @@index([tenant_id, installment_id, invoice_id], map: "ix_payments_7")
+  @@index([tenant_id, recorded_by], map: "ix_payments_8")
+}
+
+model payroll_items {
+  id                 BigInt      @id @default(autoincrement())
+  tenant_id          BigInt
+  instructor_id      BigInt
+  period_start       DateTime    @db.Date
+  period_end         DateTime    @db.Date
+  teaching_minutes   Int         @db.UnsignedInt
+  hourly_rate        Decimal     @db.Decimal(12, 2)
+  additional_payment Decimal     @default(0) @db.Decimal(12, 2)
+  amount             Decimal     @db.Decimal(12, 2)
+  status             String      @default("draft") @db.VarChar(20)
+  paid_at            DateTime?
+  expense_id         BigInt?
+  created_at         DateTime    @default(now())
+  updated_at         DateTime    @default(now())
+  tenants            tenants     @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payroll_items_1")
+  instructors        instructors @relation(fields: [tenant_id, instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payroll_items_2")
+  expenses           expenses?   @relation(fields: [tenant_id, expense_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payroll_items_3")
+
+  @@unique([tenant_id, id], map: "uq_payroll_items_2")
+  @@unique([tenant_id, instructor_id, period_start, period_end], map: "uq_payroll_items_3")
+  @@unique([tenant_id, expense_id], map: "uq_payroll_items_4")
+  @@index([tenant_id, period_start, status], map: "ix_payroll_items_5")
+}
+
+model permissions {
+  id               BigInt             @id @default(autoincrement())
+  tenant_id        BigInt
+  code             String             @db.VarChar(100)
+  module           String             @db.VarChar(50)
+  description      String?            @db.VarChar(255)
+  created_at       DateTime           @default(now())
+  updated_at       DateTime           @default(now())
+  tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_permissions_1")
+  role_permissions role_permissions[]
+
+  @@unique([tenant_id, id], map: "uq_permissions_2")
+  @@unique([tenant_id, code], map: "uq_permissions_3")
+}
+
+model practice_answers {
+  id                 BigInt            @id @default(autoincrement())
+  tenant_id          BigInt
+  attempt_id         BigInt
+  question_id        BigInt
+  selected_option_id BigInt?
+  is_correct         Boolean?
+  marks_awarded      Decimal?          @db.Decimal(8, 2)
+  created_at         DateTime          @default(now())
+  updated_at         DateTime          @default(now())
+  tenants            tenants           @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_answers_1")
+  practice_attempts  practice_attempts @relation(fields: [tenant_id, attempt_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_practice_answers_2")
+  questions          questions         @relation(fields: [tenant_id, question_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_answers_3")
+  question_options   question_options? @relation(fields: [tenant_id, selected_option_id, question_id], references: [tenant_id, id, question_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_answers_4")
+
+  @@unique([tenant_id, id], map: "uq_practice_answers_2")
+  @@unique([tenant_id, attempt_id, question_id], map: "uq_practice_answers_3")
+  @@index([tenant_id, question_id], map: "ix_practice_answers_4")
+  @@index([tenant_id, selected_option_id, question_id], map: "ix_practice_answers_5")
+}
+
+model practice_attempts {
+  id               BigInt             @id @default(autoincrement())
+  tenant_id        BigInt
+  practice_test_id BigInt
+  learner_id       BigInt
+  started_at       DateTime
+  submitted_at     DateTime?
+  marks_obtained   Decimal?           @db.Decimal(8, 2)
+  maximum_marks    Decimal?           @db.Decimal(8, 2)
+  score_percent    Decimal?           @db.Decimal(5, 2)
+  passed           Boolean?
+  status           String             @default("in_progress") @db.VarChar(20)
+  created_at       DateTime           @default(now())
+  updated_at       DateTime           @default(now())
+  practice_answers practice_answers[]
+  tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_attempts_1")
+  practice_tests   practice_tests     @relation(fields: [tenant_id, practice_test_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_attempts_2")
+  learners         learners           @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_attempts_3")
+
+  @@unique([tenant_id, id], map: "uq_practice_attempts_2")
+  @@index([tenant_id, learner_id, started_at], map: "ix_practice_attempts_3")
+  @@index([tenant_id, practice_test_id], map: "ix_practice_attempts_4")
+}
+
+model practice_test_questions {
+  id               BigInt         @id @default(autoincrement())
+  tenant_id        BigInt
+  practice_test_id BigInt
+  question_id      BigInt
+  display_order    Int            @db.UnsignedSmallInt
+  marks            Int            @default(1) @db.UnsignedSmallInt
+  created_at       DateTime       @default(now())
+  tenants          tenants        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_test_questions_1")
+  practice_tests   practice_tests @relation(fields: [tenant_id, practice_test_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_practice_test_questions_2")
+  questions        questions      @relation(fields: [tenant_id, question_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_test_questions_3")
+
+  @@unique([tenant_id, id], map: "uq_practice_test_questions_2")
+  @@unique([tenant_id, practice_test_id, question_id], map: "uq_practice_test_questions_3")
+  @@unique([tenant_id, practice_test_id, display_order], map: "uq_practice_test_questions_4")
+  @@index([tenant_id, question_id], map: "ix_practice_test_questions_5")
+}
+
+model practice_tests {
+  id                      BigInt                    @id @default(autoincrement())
+  tenant_id               BigInt
+  title                   String                    @db.VarChar(150)
+  category                String                    @db.VarChar(30)
+  duration_minutes        Int?                      @db.UnsignedSmallInt
+  passing_score           Int                       @db.UnsignedTinyInt
+  is_active               Boolean                   @default(true)
+  created_at              DateTime                  @default(now())
+  updated_at              DateTime                  @default(now())
+  practice_attempts       practice_attempts[]
+  practice_test_questions practice_test_questions[]
+  tenants                 tenants                   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_practice_tests_1")
+
+  @@unique([tenant_id, id], map: "uq_practice_tests_2")
+}
+
+model question_options {
+  id               BigInt             @id @default(autoincrement())
+  tenant_id        BigInt
+  question_id      BigInt
+  option_text      String             @db.VarChar(1000)
+  display_order    Int                @db.UnsignedSmallInt
+  is_correct       Boolean            @default(false)
+  created_at       DateTime           @default(now())
+  practice_answers practice_answers[]
+  tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_question_options_1")
+  questions        questions          @relation(fields: [tenant_id, question_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_question_options_2")
+
+  @@unique([tenant_id, id], map: "uq_question_options_2")
+  @@unique([tenant_id, question_id, display_order], map: "uq_question_options_3")
+  @@unique([tenant_id, id, question_id], map: "uq_question_options_4")
+}
+
+model questions {
+  id                      BigInt                    @id @default(autoincrement())
+  tenant_id               BigInt
+  category                String                    @db.VarChar(30)
+  question_text           String                    @db.Text
+  explanation             String?                   @db.Text
+  image_storage_key       String?                   @db.VarChar(500)
+  is_active               Boolean                   @default(true)
+  created_at              DateTime                  @default(now())
+  updated_at              DateTime                  @default(now())
+  practice_answers        practice_answers[]
+  practice_test_questions practice_test_questions[]
+  question_options        question_options[]
+  tenants                 tenants                   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_questions_1")
+
+  @@unique([tenant_id, id], map: "uq_questions_2")
+}
+
+model refresh_sessions {
+  id                   String    @id @db.Char(36)
+  tenant_id            BigInt
+  user_id              BigInt
+  token_hash           String    @unique(map: "token_hash") @db.Char(64)
+  family_id            String    @db.Char(36)
+  user_agent           String?   @db.VarChar(512)
+  ip_address           String?   @db.VarChar(64)
+  expires_at           DateTime
+  revoked_at           DateTime?
+  replaced_by_token_id String?   @db.Char(36)
+  created_at           DateTime  @default(now())
+  users                users     @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_refresh_user")
+
+  @@index([family_id, revoked_at], map: "ix_refresh_family")
+  @@index([tenant_id, user_id, revoked_at, expires_at], map: "ix_refresh_user")
+}
+
+model role_permissions {
+  id            BigInt      @id @default(autoincrement())
+  tenant_id     BigInt
+  role_id       BigInt
+  permission_id BigInt
+  created_at    DateTime    @default(now())
+  tenants       tenants     @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_role_permissions_1")
+  roles         roles       @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_role_permissions_2")
+  permissions   permissions @relation(fields: [tenant_id, permission_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_role_permissions_3")
+
+  @@unique([tenant_id, id], map: "uq_role_permissions_2")
+  @@unique([tenant_id, role_id, permission_id], map: "uq_role_permissions_3")
+  @@index([tenant_id, permission_id], map: "ix_role_permissions_4")
+}
+
+model roles {
+  id               BigInt             @id @default(autoincrement())
+  tenant_id        BigInt
+  code             String             @db.VarChar(40)
+  name             String             @db.VarChar(100)
+  created_at       DateTime           @default(now())
+  updated_at       DateTime           @default(now())
+  role_permissions role_permissions[]
+  tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_roles_1")
+  user_roles       user_roles[]
+
+  @@unique([tenant_id, id], map: "uq_roles_2")
+  @@unique([tenant_id, code], map: "uq_roles_3")
+}
+
+model rto_tests {
+  id                 BigInt          @id @default(autoincrement())
+  tenant_id          BigInt
+  licence_record_id  BigInt
+  lesson_id          BigInt?
+  attempt_number     Int             @db.UnsignedSmallInt
+  scheduled_at       DateTime?
+  result_recorded_at DateTime?
+  result             String          @default("pending") @db.VarChar(20)
+  remarks            String?         @db.Text
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @default(now())
+  tenants            tenants         @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_rto_tests_1")
+  licence_records    licence_records @relation(fields: [tenant_id, licence_record_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_rto_tests_2")
+  lessons            lessons?        @relation(fields: [tenant_id, lesson_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_rto_tests_3")
+
+  @@unique([tenant_id, id], map: "uq_rto_tests_2")
+  @@unique([tenant_id, licence_record_id, attempt_number], map: "uq_rto_tests_3")
+  @@unique([tenant_id, lesson_id], map: "uq_rto_tests_4")
+  @@index([tenant_id, scheduled_at, result], map: "ix_rto_tests_5")
+}
+
+model school_settings {
+  id                          BigInt   @id @default(autoincrement())
+  tenant_id                   BigInt   @unique(map: "uq_school_settings_3")
+  school_address              String?  @db.VarChar(500)
+  contact_phone               String?  @db.VarChar(25)
+  cancellation_notice_minutes Int      @default(180) @db.UnsignedSmallInt
+  default_extra_lesson_price  Decimal  @default(450.00) @db.Decimal(12, 2)
+  licence_wait_days           Int      @default(30) @db.UnsignedSmallInt
+  licence_validity_months     Int      @default(6) @db.UnsignedSmallInt
+  gst_rate                    Decimal? @db.Decimal(5, 2)
+  prices_include_gst          Boolean?
+  created_at                  DateTime @default(now())
+  updated_at                  DateTime @default(now())
+  tenants                     tenants  @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_school_settings_1")
+
+  @@unique([tenant_id, id], map: "uq_school_settings_2")
+}
+
+model skill_ratings {
+  id                 BigInt             @id @default(autoincrement())
+  tenant_id          BigInt
+  assessment_id      BigInt
+  skill_id           BigInt
+  rating             Int                @db.UnsignedTinyInt
+  remarks            String?            @db.VarChar(500)
+  created_at         DateTime           @default(now())
+  tenants            tenants            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_skill_ratings_1")
+  lesson_assessments lesson_assessments @relation(fields: [tenant_id, assessment_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_skill_ratings_2")
+  skills             skills             @relation(fields: [tenant_id, skill_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_skill_ratings_3")
+
+  @@unique([tenant_id, id], map: "uq_skill_ratings_2")
+  @@unique([tenant_id, assessment_id, skill_id], map: "uq_skill_ratings_3")
+  @@index([tenant_id, skill_id], map: "ix_skill_ratings_4")
+}
+
+model skills {
+  id            BigInt          @id @default(autoincrement())
+  tenant_id     BigInt
+  code          String          @db.VarChar(50)
+  name          String          @db.VarChar(100)
+  is_active     Boolean         @default(true)
+  created_at    DateTime        @default(now())
+  updated_at    DateTime        @default(now())
+  skill_ratings skill_ratings[]
+  tenants       tenants         @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_skills_1")
+
+  @@unique([tenant_id, id], map: "uq_skills_2")
+  @@unique([tenant_id, code], map: "uq_skills_3")
+}
+
+model system_logs {
+  id          BigInt   @id @default(autoincrement())
+  tenant_id   BigInt?
+  user_id     BigInt?
+  level       String   @db.VarChar(20)
+  source      String   @db.VarChar(100)
+  message     String   @db.Text
+  stack_trace String?  @db.Text
+  request_id  String?  @db.VarChar(100)
+  metadata    Json?
+  created_at  DateTime @default(now())
+  tenants     tenants? @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_system_logs_1")
+  users       users?   @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_system_logs_2")
+
+  @@unique([tenant_id, id], map: "uq_system_logs_2")
+  @@index([level, created_at], map: "ix_system_logs_3")
+  @@index([tenant_id, user_id], map: "ix_system_logs_4")
+}
+
+model tenants {
+  id                         BigInt                       @id @default(autoincrement())
+  name                       String                       @db.VarChar(150)
+  slug                       String                       @unique(map: "uq_tenants_2") @db.VarChar(80)
+  city                       String                       @db.VarChar(100)
+  timezone                   String                       @default("Asia/Kolkata") @db.VarChar(64)
+  currency                   String                       @default("INR") @db.Char(3)
+  is_demo                    Boolean                      @default(true)
+  is_active                  Boolean                      @default(true)
+  created_at                 DateTime                     @default(now())
+  updated_at                 DateTime                     @default(now())
+  activity_logs              activity_logs[]
+  audit_logs                 audit_logs[]
+  breakdown_affected_lessons breakdown_affected_lessons[]
+  breakdowns                 breakdowns[]
+  course_components          course_components[]
+  courses                    courses[]
+  enquiries                  enquiries[]
+  enquiry_notes              enquiry_notes[]
+  enrollments                enrollments[]
+  expenses                   expenses[]
+  feedback                   feedback[]
+  instructor_attendance      instructor_attendance[]
+  instructor_leaves          instructor_leaves[]
+  instructor_shifts          instructor_shifts[]
+  instructors                instructors[]
+  invoice_installments       invoice_installments[]
+  invoice_lines              invoice_lines[]
+  invoices                   invoices[]
+  learner_documents          learner_documents[]
+  learner_parent_access      learner_parent_access[]
+  learners                   learners[]
+  lesson_assessments         lesson_assessments[]
+  lesson_credit_entries      lesson_credit_entries[]
+  lessons                    lessons[]
+  licence_records            licence_records[]
+  maintenance_jobs           maintenance_jobs[]
+  notification_preferences   notification_preferences[]
+  notifications              notifications[]
+  operating_hours            operating_hours[]
+  payments                   payments[]
+  payroll_items              payroll_items[]
+  permissions                permissions[]
+  practice_answers           practice_answers[]
+  practice_attempts          practice_attempts[]
+  practice_test_questions    practice_test_questions[]
+  practice_tests             practice_tests[]
+  question_options           question_options[]
+  questions                  questions[]
+  role_permissions           role_permissions[]
+  roles                      roles[]
+  rto_tests                  rto_tests[]
+  school_settings            school_settings?
+  skill_ratings              skill_ratings[]
+  skills                     skills[]
+  system_logs                system_logs[]
+  traffic_fines              traffic_fines[]
+  user_roles                 user_roles[]
+  users                      users[]
+  vehicle_documents          vehicle_documents[]
+  vehicle_usage              vehicle_usage[]
+  vehicles                   vehicles[]
+}
+
+model traffic_fines {
+  id                    BigInt         @id @default(autoincrement())
+  tenant_id             BigInt
+  vehicle_id            BigInt
+  vehicle_usage_id      BigInt?
+  fine_reference        String         @db.VarChar(100)
+  violation_at          DateTime
+  description           String         @db.VarChar(500)
+  amount                Decimal        @db.Decimal(12, 2)
+  responsibility_status String         @default("investigate") @db.VarChar(25)
+  payment_status        String         @default("unpaid") @db.VarChar(20)
+  reviewed_by           BigInt?
+  remarks               String?        @db.Text
+  created_at            DateTime       @default(now())
+  updated_at            DateTime       @default(now())
+  tenants               tenants        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_traffic_fines_1")
+  vehicles              vehicles       @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_traffic_fines_2")
+  vehicle_usage         vehicle_usage? @relation(fields: [tenant_id, vehicle_usage_id, vehicle_id], references: [tenant_id, id, vehicle_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_traffic_fines_3")
+  users                 users?         @relation(fields: [tenant_id, reviewed_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_traffic_fines_4")
+
+  @@unique([tenant_id, id], map: "uq_traffic_fines_2")
+  @@unique([tenant_id, fine_reference], map: "uq_traffic_fines_3")
+  @@index([tenant_id, vehicle_id, violation_at], map: "ix_traffic_fines_4")
+  @@index([tenant_id, payment_status], map: "ix_traffic_fines_5")
+  @@index([tenant_id, vehicle_usage_id, vehicle_id], map: "ix_traffic_fines_6")
+  @@index([tenant_id, reviewed_by], map: "ix_traffic_fines_7")
+}
+
+model user_roles {
+  id         BigInt   @id @default(autoincrement())
+  tenant_id  BigInt
+  user_id    BigInt
+  role_id    BigInt
+  created_at DateTime @default(now())
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_user_roles_1")
+  users      users    @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_roles_2")
+  roles      roles    @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user_roles_3")
+
+  @@unique([tenant_id, id], map: "uq_user_roles_2")
+  @@unique([tenant_id, user_id, role_id], map: "uq_user_roles_3")
+  @@index([tenant_id, role_id], map: "ix_user_roles_4")
+}
+
+model users {
+  id                                                                          BigInt                     @id @default(autoincrement())
+  tenant_id                                                                   BigInt
+  full_name                                                                   String                     @db.VarChar(150)
+  email                                                                       String                     @db.VarChar(254)
+  phone                                                                       String?                    @db.VarChar(25)
+  password_hash                                                               String?                    @db.VarChar(255)
+  is_active                                                                   Boolean                    @default(false)
+  last_login_at                                                               DateTime?
+  created_at                                                                  DateTime                   @default(now())
+  updated_at                                                                  DateTime                   @default(now())
+  activity_logs                                                               activity_logs[]
+  audit_logs                                                                  audit_logs[]
+  breakdowns_breakdowns_tenant_id_reported_byTousers                          breakdowns[]               @relation("breakdowns_tenant_id_reported_byTousers")
+  breakdowns_breakdowns_tenant_id_assigned_mechanic_idTousers                 breakdowns[]               @relation("breakdowns_tenant_id_assigned_mechanic_idTousers")
+  command_receipts                                                            command_receipts[]
+  enquiries                                                                   enquiries[]
+  enquiry_notes                                                               enquiry_notes[]
+  expenses                                                                    expenses[]
+  instructor_leaves                                                           instructor_leaves[]
+  instructors                                                                 instructors?
+  invoices                                                                    invoices[]
+  learner_documents_learner_documents_tenant_id_uploaded_byTousers            learner_documents[]        @relation("learner_documents_tenant_id_uploaded_byTousers")
+  learner_documents_learner_documents_tenant_id_verified_byTousers            learner_documents[]        @relation("learner_documents_tenant_id_verified_byTousers")
+  learner_parent_access_learner_parent_access_tenant_id_parent_user_idTousers learner_parent_access[]    @relation("learner_parent_access_tenant_id_parent_user_idTousers")
+  learner_parent_access_learner_parent_access_tenant_id_granted_byTousers     learner_parent_access[]    @relation("learner_parent_access_tenant_id_granted_byTousers")
+  learners_learners_tenant_id_user_idTousers                                  learners?                  @relation("learners_tenant_id_user_idTousers")
+  learners_learners_tenant_id_eligibility_verified_byTousers                  learners[]                 @relation("learners_tenant_id_eligibility_verified_byTousers")
+  lesson_credit_entries                                                       lesson_credit_entries[]
+  lessons_lessons_tenant_id_booked_byTousers                                  lessons[]                  @relation("lessons_tenant_id_booked_byTousers")
+  lessons_lessons_tenant_id_cancelled_byTousers                               lessons[]                  @relation("lessons_tenant_id_cancelled_byTousers")
+  licence_records                                                             licence_records[]
+  maintenance_jobs                                                            maintenance_jobs[]
+  notification_preferences                                                    notification_preferences[]
+  notifications                                                               notifications[]
+  oauth_identities                                                            oauth_identities[]
+  payments                                                                    payments[]
+  refresh_sessions                                                            refresh_sessions[]
+  system_logs                                                                 system_logs[]
+  traffic_fines                                                               traffic_fines[]
+  user_roles                                                                  user_roles[]
+  tenants                                                                     tenants                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_users_1")
+
+  @@unique([tenant_id, id], map: "uq_users_2")
+  @@unique([tenant_id, email], map: "uq_users_3")
+}
+
+model vehicle_documents {
+  id               BigInt    @id @default(autoincrement())
+  tenant_id        BigInt
+  vehicle_id       BigInt
+  document_type    String    @db.VarChar(30)
+  reference_number String?   @db.VarChar(100)
+  storage_key      String?   @db.VarChar(500)
+  issued_on        DateTime? @db.Date
+  expires_on       DateTime? @db.Date
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @default(now())
+  tenants          tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_documents_1")
+  vehicles         vehicles  @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_documents_2")
+
+  @@unique([tenant_id, id], map: "uq_vehicle_documents_2")
+  @@index([tenant_id, vehicle_id, document_type], map: "ix_vehicle_documents_3")
+  @@index([tenant_id, expires_on], map: "ix_vehicle_documents_4")
+}
+
+model vehicle_usage {
+  id                   BigInt          @id @default(autoincrement())
+  tenant_id            BigInt
+  vehicle_id           BigInt
+  lesson_id            BigInt?
+  instructor_id        BigInt?
+  learner_id           BigInt?
+  recorded_driver_name String?         @db.VarChar(150)
+  driver_confirmed     Boolean         @default(false)
+  starts_at            DateTime
+  ends_at              DateTime?
+  start_odometer_km    Decimal?        @db.Decimal(12, 1)
+  end_odometer_km      Decimal?        @db.Decimal(12, 1)
+  created_at           DateTime        @default(now())
+  updated_at           DateTime        @default(now())
+  traffic_fines        traffic_fines[]
+  tenants              tenants         @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_usage_1")
+  vehicles             vehicles        @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_usage_2")
+  lessons              lessons?        @relation(fields: [tenant_id, lesson_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_usage_3")
+  instructors          instructors?    @relation(fields: [tenant_id, instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_usage_4")
+  learners             learners?       @relation(fields: [tenant_id, learner_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_usage_5")
+
+  @@unique([tenant_id, id], map: "uq_vehicle_usage_2")
+  @@unique([tenant_id, id, vehicle_id], map: "uq_vehicle_usage_3")
+  @@index([tenant_id, vehicle_id, starts_at, ends_at], map: "ix_vehicle_usage_4")
+  @@index([tenant_id, lesson_id], map: "ix_vehicle_usage_5")
+  @@index([tenant_id, instructor_id], map: "ix_vehicle_usage_6")
+  @@index([tenant_id, learner_id], map: "ix_vehicle_usage_7")
+}
+
+model vehicles {
+  id                         BigInt                       @id @default(autoincrement())
+  tenant_id                  BigInt
+  vehicle_code               String                       @db.VarChar(40)
+  name                       String                       @db.VarChar(100)
+  registration_number        String                       @db.VarChar(40)
+  vehicle_type               String                       @db.VarChar(20)
+  manufacturer               String?                      @db.VarChar(80)
+  model                      String?                      @db.VarChar(80)
+  dual_control               Boolean                      @default(false)
+  assigned_instructor_id     BigInt?
+  odometer_km                Decimal                      @default(0) @db.Decimal(12, 1)
+  service_due_date           DateTime?                    @db.Date
+  service_due_odometer_km    Decimal?                     @db.Decimal(12, 1)
+  status                     String                       @default("available") @db.VarChar(30)
+  created_at                 DateTime                     @default(now())
+  updated_at                 DateTime                     @default(now())
+  breakdown_affected_lessons breakdown_affected_lessons[]
+  breakdowns                 breakdowns[]
+  expenses                   expenses[]
+  lessons                    lessons[]
+  maintenance_jobs           maintenance_jobs[]
+  traffic_fines              traffic_fines[]
+  vehicle_documents          vehicle_documents[]
+  vehicle_usage              vehicle_usage[]
+  tenants                    tenants                      @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicles_1")
+  instructors                instructors?                 @relation(fields: [tenant_id, assigned_instructor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicles_2")
+
+  @@unique([tenant_id, id], map: "uq_vehicles_2")
+  @@unique([tenant_id, vehicle_code], map: "uq_vehicles_3")
+  @@unique([tenant_id, registration_number], map: "uq_vehicles_4")
+  @@index([tenant_id, status, vehicle_type], map: "ix_vehicles_5")
+  @@index([tenant_id, service_due_date], map: "ix_vehicles_6")
+  @@index([tenant_id, assigned_instructor_id], map: "ix_vehicles_7")
 }

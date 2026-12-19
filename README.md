@@ -51,27 +51,52 @@ cp .env.example .env
 cp client/.env.example client/.env
 ```
 
-Update `.env` with your `DATABASE_URL` (MySQL 8+ / MariaDB 10.5+), `DB_ENABLED=true` when your database is ready (or keep `DB_ENABLED=false` to run the API without DB), JWT secrets (`>= 32` chars), and Google OAuth credentials.
+Configure the backend with `DATABASE_URL`, distinct JWT secrets of at least 32 characters, and Google OAuth credentials. Set `DB_ENABLED=true` for database-backed routes. The application first reads `server/.env` and then fills missing values from the root `.env`.
 
-### 3. Prepare Prisma & run dev servers
+### 3. Prepare the backend database
+
+Use a dedicated MySQL 8.0.16+ or TiDB database for FirstGear. For TiDB Cloud, set `DATABASE_TLS=true` and include `sslaccept=strict` in the connection URL for Prisma CLI commands. Set `DATABASE_CA_PATH` only when supplying a trusted CA certificate.
 
 ```bash
+npm --prefix server run db:check
+npm --prefix server run db:bootstrap
+npm run prisma:validate
 npm run prisma:generate
-npx --prefix server prisma db push
-npm run prisma:seed
 ```
 
-Start backend and frontend in separate terminals:
+`db:bootstrap` applies the canonical SQL dump and the backend support tables to the selected database. It rejects unrelated tables and checks the columns of an existing baseline before adding missing objects. It preserves the existing FirstGear records. The optional `--create-database` flag creates only `firstgear360`. The bootstrap requires CHECK enforcement for a new TiDB baseline and leaves cluster-wide settings untouched. Prisma mirrors the database schema. Use the SQL bootstrap for the generated column, foreign keys, checks, and views.
+
+To provision the initial owner, set `SEED_ADMIN_EMAIL` to their verified Google email and run the seed once. Set `GOOGLE_TENANT_SLUG` to the owner's school slug. The fictional school in the dump uses `firstgear-demo`. Additional users require an active membership and sign in via `GET /api/v1/auth/google`.
 
 ```bash
-npm run dev:server   # http://localhost:5000 (health: /api/health)
-npm run dev:client   # http://localhost:5173
+npm run prisma:seed
+npm run dev:server
 ```
 
-### 4. Verify & restore skills
+The auth callback still uses `CLIENT_URL`. The school API can be tested independently with a Bearer token. The local school UI remains a browser-storage prototype.
+
+### 4. Server API
+
+Paths below use the `/api/v1` prefix. List routes accept `limit` (1–100) and an `after` cursor from `nextAfter`. Searchable lists also accept `q` (2–100 characters). IDs and decimal amounts are JSON strings. Workflow POSTs require an `Idempotency-Key`. A retry with the same key and payload returns the stored result. A changed payload with the same key returns `409`.
+
+| Area | Routes |
+|---|---|
+| Membership | `/users`, `/users/:id/membership`, `/roles`, `/permissions`, `/learners/:id/account`, `/learners/:id/parent-access` |
+| Admissions | `/courses`, `/enquiries`, `/learners`, `/learners/:id/verify-eligibility`, `/enrollments`, `/enrollments/:id/documents`, `/learner-documents/:id/review`, `/enrollments/:id/activate` |
+| Calendar | `/operating-hours`, `/instructors`, `/instructor-shifts`, `/instructor-leaves`, `/instructor-attendance`, `/lessons`, `/lessons/:id/reschedule`, `/lessons/:id/status` |
+| Learning | `/assessments`, `/lessons/:id/assessments`, `/practice-tests`, `/questions`, `/practice-tests/:id/attempts`, `/practice-attempts/:id/questions`, `/practice-attempts/:id/submit` |
+| Licensing | `/licences`, `/enrollments/:id/licence`, `/licences/:id/documents`, `/licences/:id/issue-learner-licence`, `/licences/:id/tests`, `/rto-tests/:id/result`, `/licences/:id/complete` |
+| Fleet | `/vehicles`, `/vehicles/:id/documents`, `/vehicles/:id/breakdowns`, `/breakdown-lessons/:id/reassign`, `/vehicles/:id/maintenance`, `/maintenance/:id/status`, `/vehicles/:id/usage`, `/traffic-fines/:id/review` |
+| Finance | `/invoices`, `/invoices/:id/status`, `/invoices/:id/payments`, `/expenses`, `/payroll`, `/payroll/:id/settle`, `/reports/overview` |
+| Notifications | `/notifications`, `/notifications/preview`, `/notifications/:id/read`, `/notification-preferences` |
+
+The backend records private document references, simulated payments and licence activity, and simulated reminder delivery. Search has a separate authenticated rate limit. Browser input debouncing stays a client concern. The single-process rate limiter uses memory, and rate-limited responses include retry information.
+
+### 5. Verify
 
 ```bash
 npm run test:server
-npm run build:client
 npm run skills:restore
 ```
+
+With `RUN_TIDB_TESTS=true`, the school test also exercises the configured database. It rolls back its temporary records.
