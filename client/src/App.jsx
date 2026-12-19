@@ -6,16 +6,16 @@ import School from './School';
 function Login() {
   const { loginWithGoogle } = useAuth();
   return (
-    <main>
+    <main className="login-page">
       <article>
         <h1>FirstGear 360</h1>
         <p>FirstGear Driving School · Pune</p>
         {location.search.includes('error') && (
-          <p>Google sign-in failed. Please retry.</p>
+          <p role="alert">Google sign-in failed. Please retry.</p>
         )}
         <button className="primary" onClick={loginWithGoogle}>
           Continue with Google
-        </button>{' '}
+        </button>
         <a href="/">Explore demo</a>
       </article>
     </main>
