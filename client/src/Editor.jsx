@@ -60,6 +60,8 @@ const skills =
     ' ',
   );
 export function Editor({ d, visible, k, row, submit, role }) {
+  const [saving, setSaving] = useState(false);
+  const finance = role === 'Accountant';
   const wizard = k === 'Enrollments',
     lesson = k === 'Lessons',
     s = d.Settings[0],
@@ -88,7 +90,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
   );
   const slots = booking ? operatingSlots : [];
   const options = {
-    status: statuses[k] || 'Active|Inactive',
+    status: finance && k === 'Invoices' && row.dbId && row.status !== 'Draft' ? [row.status, 'Cancelled'] : statuses[k] || 'Active|Inactive',
     verified: 'No|Yes',
     school: 'No|Yes',
     woman: 'No|Yes',
@@ -105,14 +107,14 @@ export function Editor({ d, visible, k, row, submit, role }) {
     severity: 'High|Medium|Low',
     role: Object.keys(roles),
     category:
-      k === 'Expenses'
+      finance ? 'Fuel|Vehicle service|Vehicle repair|Insurance|Office expenses|Other expenses' : k === 'Expenses'
         ? 'Fuel|Vehicle service|Vehicle repair|Insurance|Instructor wages|Office expenses|Other expenses'
         : null,
     readiness: 'Developing|Needs practice|Ready for review',
     test: d.Practice.map((x) => x.name),
     invoice: d.Invoices.filter(
       (x) =>
-        bill(d, x).balance > 0 && !['Cancelled', 'Draft'].includes(x.status),
+        (finance ? Number(x.balance) : bill(d, x).balance) > 0 && !['Cancelled', 'Draft'].includes(x.status),
     ).map((x) => x.id),
     learner:
       wizard || k === 'Trials' ? null : visible.Learners.map((x) => x.name),
@@ -121,7 +123,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
     instructor: d.Instructors.map((x) => x.name),
   };
   const mechanicVehicle = role === 'Mechanic' && k === 'Vehicles';
-  const keys = wizard
+  const keys = finance && row.dbId ? (row.status === 'Draft' ? ['due', 'status'] : ['status']) : wizard
     ? steps.join(' ').split(' ')
     : fields[k]
         .split(' ')
@@ -173,6 +175,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
       ),
       ...row,
     };
+    if (finance && k === 'Invoices' && !row.id) base.learner = '';
     if (lesson && !row.id && !row.vehicle && base.learner) {
       const learnerRecord = find(d.Learners, base.learner);
       const courseType = course(d, learnerRecord).type;
@@ -230,6 +233,9 @@ export function Editor({ d, visible, k, row, submit, role }) {
       ) || dateLessons.find((x) => x.time === r.time);
     return matched?.id || (row.id && r.time ? '__existing__' : '');
   });
+  const financeExpense = finance && k === 'Expenses';
+  const needsVehicle = financeExpense &&
+    ['Fuel', 'Vehicle service', 'Vehicle repair', 'Insurance'].includes(r.category);
   const update = (f, v) => {
     const next = { ...r, [f]: v };
     if (instructorMaintenance && f === 'date') {
@@ -288,7 +294,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
   };
   return (
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (wizard && step < 5) {
           setStep(step + 1);
@@ -320,9 +326,13 @@ export function Editor({ d, visible, k, row, submit, role }) {
           }
         }
         try {
-          submit(k, r);
+          if (finance) setSaving(true);
+          if (finance) await submit(k, r);
+          else submit(k, r);
         } catch (e) {
           err(e.message);
+        } finally {
+          if (finance) setSaving(false);
         }
       }}
     >
@@ -350,7 +360,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
             return null;
           const props = {
             value: r[f] ?? '',
-            required: !optional.includes(f),
+            required: !optional.includes(f) || (needsVehicle && f === 'vehicle'),
             disabled: !!(
               (f === 'initial' && r.plan === 'Full payment') ||
               (row.id && ['name', 'learner'].includes(f)) ||
@@ -493,7 +503,14 @@ export function Editor({ d, visible, k, row, submit, role }) {
             <label key={f}>
               {label(f)}
               {props.required && !props.disabled && <span aria-hidden="true"> *</span>}
-              {opts ? (
+              {finance && f === 'learner' ? (
+                <>
+                  <input {...props} list="finance-learners" placeholder="Learner name or ID" />
+                  <datalist id="finance-learners">
+                    {opts.map((name) => <option key={name} value={name} />)}
+                  </datalist>
+                </>
+              ) : opts ? (
                 role === 'Learner' || instructorProgress ? (
                   <SearchableSelect
                     value={props.value}
@@ -576,6 +593,20 @@ export function Editor({ d, visible, k, row, submit, role }) {
             </label>
           );
         })}
+        {financeExpense && r.category === 'Fuel' && (
+          <label>
+            Litres <span aria-hidden="true">*</span>
+            <input
+              type="number"
+              required
+              min="0.01"
+              step="0.01"
+              inputMode="decimal"
+              value={r.litres ?? ''}
+              onChange={(event) => update('litres', event.target.value)}
+            />
+          </label>
+        )}
       </div>
       {((wizard && step === 3) ||
         k === 'Learners' ||
@@ -756,7 +787,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
           Eligible {validity(r).eligible} · Expires {validity(r).expiry}
         </p>
       )}
-      {k === 'Invoices' && (
+      {k === 'Invoices' && !row.dbId && (
         <p>Total {money(bill(d, r).total)} · Blank GST applies no demo tax</p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -766,7 +797,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
             Back
           </button>
         )}
-        <button className="primary">
+        <button className="primary" disabled={saving} aria-busy={saving}>
           {wizard && step < 5
             ? 'Continue'
             : lesson

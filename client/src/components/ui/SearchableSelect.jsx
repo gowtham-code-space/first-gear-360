@@ -60,20 +60,9 @@ export function SearchableSelect({
       }
     }
 
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setOpen(false);
-        setQuery('');
-        triggerRef.current?.focus();
-      }
-    }
-
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
 
@@ -101,6 +90,34 @@ export function SearchableSelect({
     );
   }
 
+  function handleKeys(event) {
+    if (!open) return;
+    const { key, target } = event;
+    if (key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      setQuery('');
+      triggerRef.current.focus();
+      return;
+    }
+    if (target === searchInputRef.current && key === 'Enter') {
+      event.preventDefault();
+      const match = filteredOptions.find((option) => !option.disabled);
+      if (match) handleSelect(match.value);
+      return;
+    }
+    if (key !== 'ArrowDown' && key !== 'ArrowUp') return;
+    event.preventDefault();
+    const options = [...containerRef.current.querySelectorAll('[role="option"]:enabled')];
+    const index = options.indexOf(target);
+    if (key === 'ArrowUp') {
+      (options[index - 1] || searchInputRef.current).focus();
+    } else {
+      options[index + 1]?.focus();
+    }
+  }
+
   function handleSelect(nextValue) {
     onChange?.(nextValue);
     setOpen(false);
@@ -109,7 +126,17 @@ export function SearchableSelect({
   }
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div
+      ref={containerRef}
+      className="searchable relative w-full"
+      onKeyDown={handleKeys}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false);
+          setQuery('');
+        }
+      }}
+    >
       {required ? (
         <input
           tabIndex={-1}
@@ -129,6 +156,7 @@ export function SearchableSelect({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? controlId + '-options' : undefined}
         onClick={() => {
           if (disabled) return;
           setOpen((prev) => {
@@ -146,9 +174,7 @@ export function SearchableSelect({
 
       {open ? (
         <div
-          role="listbox"
-          aria-label={ariaLabel || 'Options'}
-          className="absolute left-0 right-0 z-50 mt-1 rounded-md border border-border bg-surface p-1.5 shadow-xl"
+          className="absolute left-0 right-0 z-50 mt-1 rounded-md border border-border bg-surface p-1.5 shadow-sm"
         >
           <div className="relative mb-1.5 flex items-center">
             <Search
@@ -163,11 +189,15 @@ export function SearchableSelect({
               placeholder="Search…"
               aria-label="Filter options"
               className="w-full rounded-md border border-border bg-input py-1.5 pl-8 pr-2.5 text-sm text-foreground"
-              style={{ minHeight: '34px' }}
             />
           </div>
 
-          <div className="max-h-56 overflow-y-auto">
+          <div
+            role="listbox"
+            id={controlId + '-options'}
+            aria-label={ariaLabel || 'Options'}
+            className="max-h-56 overflow-y-auto"
+          >
             {filteredOptions.length === 0 ? (
               <div
                 role="status"
@@ -191,13 +221,6 @@ export function SearchableSelect({
                     className={`w-full justify-start text-left text-sm ${
                       isSelected ? 'selected' : ''
                     }`}
-                    style={{
-                      border: 'none',
-                      minHeight: '34px',
-                      padding: '6px 10px',
-                      opacity: opt.disabled ? 0.5 : 1,
-                      cursor: opt.disabled ? 'not-allowed' : 'pointer',
-                    }}
                   >
                     {opt.label}
                   </button>

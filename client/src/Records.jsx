@@ -135,6 +135,7 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
       </div>
       {!learnerLicences && (
         <div className="tools record-tools">
+          {view === 'Table' && <small className="record-count">{rows.length} records</small>}
           <input
             placeholder={'Search ' + k.toLowerCase()}
             aria-label="Search records"
@@ -225,7 +226,7 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
             </>
           ) : (
             view !== 'Pipeline' && (
-              <>
+              <div className="calendar-controls" role="group" aria-label="Calendar navigation">
                 <button
                   aria-label="Previous period"
                   onClick={() => move(day(view === 'Month' ? -1 : -size, start))}

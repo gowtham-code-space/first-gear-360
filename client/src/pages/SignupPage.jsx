@@ -124,11 +124,11 @@ export function SignupPage() {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col bg-background text-foreground">
+    <div className="account-page min-h-dvh flex flex-col bg-background text-foreground">
       <header className="border-b border-border bg-surface">
         <nav
           aria-label="Portal navigation"
-          className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-3.5"
+          className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6"
         >
           <Link
             to={ROUTES.LOGIN}
@@ -148,10 +148,10 @@ export function SignupPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 py-8 md:py-12">
-        <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-start gap-10 md:grid-cols-[1.15fr_1fr] md:gap-14">
+        <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-8">
           <section
             aria-labelledby="signup-portal-heading"
-            className="rounded-xl border border-border border-l-4 border-l-primary bg-surface p-8"
+            className="rounded-md border border-border bg-surface p-5 sm:p-6"
           >
             <h1
               id="signup-portal-heading"
@@ -194,7 +194,7 @@ export function SignupPage() {
 
           <section
             aria-labelledby="signup-heading"
-            className="w-full rounded-xl border border-border bg-surface p-6 sm:p-7"
+            className="w-full rounded-md border border-border bg-surface p-5 sm:p-6"
           >
             <h2
               id="signup-heading"
@@ -221,11 +221,6 @@ export function SignupPage() {
                     aria-checked={selected}
                     onClick={() => setPortal(group.id)}
                     className={`${selected ? 'selected' : ''} gap-2 px-3 py-2.5 text-sm`}
-                    style={
-                      selected
-                        ? { borderColor: 'var(--color-primary)', borderWidth: '2px' }
-                        : undefined
-                    }
                   >
                     <Icon icon={group.icon} width={17} />
                     <span>{group.label}</span>
