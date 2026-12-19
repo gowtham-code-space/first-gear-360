@@ -10,6 +10,11 @@ import {
   validity,
   instructorReportedVehicles,
   latestInstructorReport,
+  missedLearnerSlots,
+  instructorBreakdownRecords,
+  vehicleUsage,
+  availableStaff,
+  buildBreadcrumbs,
 } from './operations.js';
 const d = seed(),
   slot = {
@@ -235,5 +240,271 @@ test('mechanic sees only instructor-reported vehicles and syncs repair cost and 
   assert.equal(
     instructorReportedVehicles(f).some((v) => v.name === 'Car 3'),
     false,
+  );
+});
+test('accountant role excludes Payroll and Reports while keeping finance modules', () => {
+  assert.equal(roles.Accountant, 'Invoices Payments Expenses');
+  assert.equal(roles.Owner.includes('Reports'), true);
+  assert.equal(roles.Owner.includes('Payroll'), true);
+});
+test('instructor role excludes Instructors module and syncs slot-based maintenance to Mechanic', () => {
+  const instructorModules = roles.Instructor.split(' ');
+  assert.equal(instructorModules.includes('Instructors'), false);
+  assert.equal(roles.Owner.includes('Instructors'), true);
+
+  const d = seed();
+  const lesson = d.Lessons.find(
+    (x) => x.instructor === 'Meera Joshi' && x.date === day(0),
+  );
+  assert.ok(lesson?.vehicle);
+
+  const beforeMaintCount = d.Maintenance.length;
+  const beforeVehicleCount = d.Vehicles.length;
+
+  const [afterReport, report] = save(d, 'Maintenance', {
+    vehicle: lesson.vehicle,
+    date: lesson.date,
+    time: lesson.time,
+    issue: 'Brake noise',
+    severity: 'High',
+    reporter: 'Meera Joshi',
+    status: 'Under Maintenance',
+    notes: 'Reported from lesson slot',
+  });
+
+  assert.equal(afterReport.Maintenance.length, beforeMaintCount + 1);
+  assert.equal(afterReport.Vehicles.length, beforeVehicleCount);
+  assert.equal(find(afterReport.Vehicles, lesson.vehicle).status, 'Under Maintenance');
+  assert.equal(
+    instructorReportedVehicles(afterReport).some((v) => v.name === lesson.vehicle),
+    true,
+  );
+
+  // Mechanic records repair cost; instructor later updates notes without mechanic/cost fields
+  const [afterMechanic] = save(afterReport, 'Vehicles', {
+    ...find(afterReport.Vehicles, lesson.vehicle),
+    repairCost: 1400,
+    status: 'Under Maintenance',
+  });
+  const savedReport = afterMechanic.Maintenance.find((m) => m.id === report.id);
+  const [afterInstructorEdit] = save(afterMechanic, 'Maintenance', {
+    ...savedReport,
+    mechanic: savedReport.mechanic || 'Raj',
+    notes: 'Updated note',
+  });
+  const updated = afterInstructorEdit.Maintenance.find((m) => m.id === report.id);
+  assert.equal(updated.cost, 1400);
+  assert.equal(updated.mechanic, savedReport.mechanic || 'Raj');
+  assert.equal(afterInstructorEdit.Maintenance.length, beforeMaintCount + 1);
+});
+test('receptionist role customization: modules, missed slots, breakdowns, vehicle usage, staff availability, and enquiry documents', () => {
+  const recModules = roles.Receptionist.split(' ');
+  assert.equal(recModules.includes('Vehicles'), true);
+  assert.equal(recModules.includes('Trials'), false);
+  assert.equal(recModules.includes('Courses'), false);
+  assert.equal(recModules.includes('Enrollments'), false);
+  assert.equal(roles.Owner.includes('Trials'), true);
+
+  const d = seed();
+  // Missed learner slots: No Show & Absent completed included; Cancelled & Scheduled excluded
+  d.Lessons.push(
+    {
+      id: 'LES-9901',
+      learner: 'Anaya Patil',
+      date: day(0),
+      time: '08:00',
+      instructor: 'Meera Joshi',
+      vehicle: 'Car 7',
+      status: 'No Show',
+      attendance: 'Pending',
+    },
+    {
+      id: 'LES-9902',
+      learner: 'Aarav Kulkarni',
+      date: day(0),
+      time: '09:00',
+      instructor: 'Arjun Rao',
+      vehicle: 'Car 8',
+      status: 'Cancelled',
+      attendance: 'Absent',
+    },
+  );
+  const missed = missedLearnerSlots(d);
+  assert.equal(missed.some((x) => x.id === 'LES-9901'), true);
+  assert.equal(missed.some((x) => x.id === 'LES-9902'), false);
+  assert.equal(
+    missed.every((x) => !['Cancelled', 'Late Cancelled', 'Scheduled', 'Confirmed'].includes(x.status)),
+    true,
+  );
+
+  // Vehicle breakdown status synced with Mechanic
+  const breakdowns = instructorBreakdownRecords(d);
+  assert.equal(breakdowns.some((b) => b.vehicle === 'Car 12' && b.repairStatus === 'Under Maintenance'), true);
+  const [afterMech] = save(d, 'Vehicles', { ...find(d.Vehicles, 'Car 12'), status: 'Available' });
+  const syncedBreakdowns = instructorBreakdownRecords(afterMech);
+  assert.equal(syncedBreakdowns.some((b) => b.vehicle === 'Car 12' && b.repairStatus === 'Completed'), true);
+
+  // Vehicle usage reflects active lesson at current time
+  const activeLesson = d.Lessons.find((x) => x.date === day(0) && x.status === 'Scheduled');
+  const [h, m] = activeLesson.time.split(':').map(Number);
+  const fakeNow = new Date(Date.parse(`${day(0)}T${String(h).padStart(2, '0')}:${String(m + 10).padStart(2, '0')}:00+05:30`));
+  const inUse = vehicleUsage(d, find(d.Vehicles, activeLesson.vehicle), fakeNow);
+  assert.equal(inUse.currentStatus, 'In Use');
+  assert.equal(inUse.assignedInstructor, activeLesson.instructor);
+  assert.equal(inUse.assignedLearner, activeLesson.learner);
+
+  // Staff availability excludes absent/occupied and prevents overlapping enquiry bookings
+  const staffAt0900 = availableStaff(d, day(0), '09:00');
+  assert.equal(staffAt0900.includes('Karan Patil'), false); // Absent in seed
+  assert.equal(staffAt0900.includes('Priya Desai'), true);
+
+  const [withEnq] = save(d, 'Enquiries', {
+    name: 'Riya Verma',
+    phone: '9876543210',
+    course: 'Car Learner',
+    source: 'Walk-in',
+    date: day(0),
+    timing: '09:00',
+    staff: 'Priya Desai',
+    status: 'New',
+    files: { 'Identity proof': 'data:image/png;base64,AAA' },
+    fileNames: { 'Identity proof': 'id.png' },
+  });
+  assert.equal(availableStaff(withEnq, day(0), '09:00').includes('Priya Desai'), false);
+  assert.throws(
+    () =>
+      save(withEnq, 'Enquiries', {
+        name: 'Kabir Mehta',
+        phone: '9876543211',
+        course: 'Car Learner',
+        source: 'Phone call',
+        date: day(0),
+        timing: '09:00',
+        staff: 'Priya Desai',
+        status: 'New',
+      }),
+    /unavailable/,
+  );
+
+  // Enquiry documents carry over when converted to a Learner via Enrollments
+  const [withLearner] = save(withEnq, 'Enrollments', {
+    learner: 'Riya Verma',
+    phone: '9876543210',
+    birth: '1998-05-10',
+    email: 'riya@example.com',
+    address: 'Baner',
+    emergency: '9876543299',
+    course: 'Car Learner',
+    instructor: 'Meera Joshi',
+    timing: 'Morning',
+    pickup: 'Baner',
+    date: day(0),
+    verified: 'No',
+    plan: 'Installments',
+    initial: 3750,
+    method: 'UPI',
+    signature: 'Riya Verma',
+  });
+  assert.equal(
+    find(withLearner.Learners, 'Riya Verma').files['Identity proof'],
+    'data:image/png;base64,AAA',
+  );
+});
+test('buildBreadcrumbs generates dynamic trails and excludes unauthorized modules', () => {
+  const titles = {
+    Lessons: 'Lesson Calendar',
+    Progress: 'Learner Progress',
+  };
+  const noop = () => {};
+
+  // Dashboard / Enquiries / New Enquiry
+  const newEnquiry = buildBreadcrumbs({
+    module: 'Enquiries',
+    modal: { k: 'Enquiries', row: {}, edit: true },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    newEnquiry.map((x) => x.label),
+    ['Dashboard', 'Enquiries', 'New Enquiry'],
+  );
+  assert.equal(typeof newEnquiry[0].onClick, 'function');
+  assert.equal(typeof newEnquiry[1].onClick, 'function');
+  assert.equal(newEnquiry[2].onClick, undefined);
+
+  // Dashboard / Lesson Calendar / Book Lesson
+  const bookLesson = buildBreadcrumbs({
+    module: 'Lessons',
+    modal: { k: 'Lessons', row: {}, edit: true },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    bookLesson.map((x) => x.label),
+    ['Dashboard', 'Lesson Calendar', 'Book Lesson'],
+  );
+
+  // Dashboard / Vehicles / Car 07 / Edit
+  const editVehicle = buildBreadcrumbs({
+    module: 'Vehicles',
+    modal: { k: 'Vehicles', row: { id: 'VEH-1007', name: 'Car 07' }, edit: true },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    editVehicle.map((x) => x.label),
+    ['Dashboard', 'Vehicles', 'Car 07', 'Edit'],
+  );
+  assert.equal(typeof editVehicle[2].onClick, 'function');
+  assert.equal(editVehicle[3].onClick, undefined);
+
+  // Dashboard / Learner Progress / Review
+  const reviewProgress = buildBreadcrumbs({
+    module: 'Progress',
+    modal: { k: 'Progress', row: {}, edit: true },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    reviewProgress.map((x) => x.label),
+    ['Dashboard', 'Learner Progress', 'Review'],
+  );
+
+  // Dashboard / Invoices / Invoice Details
+  const invoiceDetails = buildBreadcrumbs({
+    module: 'Invoices',
+    modal: { k: 'Invoices', row: {}, tab: 'Overview' },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    invoiceDetails.map((x) => x.label),
+    ['Dashboard', 'Invoices', 'Invoice Details'],
+  );
+
+  // Restricted modules are excluded for unauthorized roles
+  const recAllowed = new Set(['Dashboard', 'Notifications', ...roles.Receptionist.split(' ')]);
+  const restricted = buildBreadcrumbs({
+    module: 'Trials',
+    modal: { k: 'Trials', row: {}, edit: true },
+    titles,
+    permit: (k) => recAllowed.has(k),
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    restricted.map((x) => x.label),
+    ['Dashboard'],
   );
 });

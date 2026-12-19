@@ -169,6 +169,14 @@ export const heading = (k, f) =>
     issued: 'Issue date',
     expiry: 'Expiry date',
     repairCost: 'Repair Cost (₹)',
+    currentStatus: 'Current status',
+    assignedInstructor: 'Assigned instructor',
+    assignedLearner: 'Assigned learner',
+    slotTiming: 'Lesson slot',
+    lessonStatus: 'Lesson status',
+    vehicleDisplay: 'Vehicle',
+    repairStatus: 'Repair status',
+    attendance: 'Attendance',
   })[f] || label(f);
 export function RecordTable({ title, columns, rows, onOpen, sort, order, placeholders = false }) {
   return (
@@ -236,7 +244,9 @@ export function RecordTable({ title, columns, rows, onOpen, sort, order, placeho
                       >
                         {text}
                       </button>
-                    ) : ['status', 'warning'].includes(f) && x[f] ? (
+                    ) : ['status', 'warning', 'currentStatus', 'repairStatus'].includes(
+                        f,
+                      ) && x[f] ? (
                       <Badge value={x[f]} />
                     ) : (
                       text

@@ -91,6 +91,202 @@ export function instructorReportedVehicles(d) {
       Boolean(latestInstructorReport(d, v.name)),
   );
 }
+export function missedLearnerSlots(d) {
+  return d.Lessons.filter(
+    (x) =>
+      !['Cancelled', 'Late Cancelled'].includes(x.status) &&
+      (x.status === 'No Show' || (x.attendance === 'Absent' && !active(x))),
+  ).sort(
+    (a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time),
+  );
+}
+export function instructorBreakdownRecords(d) {
+  const instructors = new Set(d.Instructors.map((x) => x.name));
+  return d.Maintenance.filter((m) => instructors.has(m.reporter))
+    .map((m) => {
+      const vehicle = find(d.Vehicles, m.vehicle);
+      return {
+        ...m,
+        registration: vehicle.registration || '—',
+        vehicleDisplay: vehicle.registration
+          ? `${m.vehicle} (${vehicle.registration})`
+          : m.vehicle,
+        repairStatus:
+          m.status === 'Completed'
+            ? 'Completed'
+            : reportedVehicleStatuses.includes(vehicle.status)
+              ? vehicle.status
+              : m.status,
+      };
+    })
+    .sort(
+      (a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time),
+    );
+}
+export function currentMinutesIST(now = new Date()) {
+  const hhmm = now.toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  return minutes(hhmm);
+}
+export function vehicleUsage(d, vehicle, now = new Date()) {
+  const today = now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' });
+  const nowMins = currentMinutesIST(now);
+  const currentLesson = d.Lessons.find((x) => {
+    if (x.vehicle !== vehicle.name || x.date !== today || !active(x))
+      return false;
+    if (x.status === 'In Progress') return true;
+    const start = minutes(x.time);
+    const duration = Number(course(d, x).minutes) || 45;
+    return start <= nowMins && nowMins < start + duration;
+  });
+  if (currentLesson) {
+    const start = minutes(currentLesson.time);
+    const duration = Number(course(d, currentLesson).minutes) || 45;
+    return {
+      currentStatus: 'In Use',
+      assignedInstructor: currentLesson.instructor || '—',
+      assignedLearner: currentLesson.learner || '—',
+      slotTiming: `${currentLesson.time}–${clock(start + duration)}`,
+      lessonStatus: currentLesson.status,
+    };
+  }
+  return {
+    currentStatus: ['Under Maintenance', 'Breakdown', 'Inactive'].includes(
+      vehicle.status,
+    )
+      ? vehicle.status
+      : 'Available',
+    assignedInstructor: '—',
+    assignedLearner: '—',
+    slotTiming: '—',
+    lessonStatus: 'Not in use',
+  };
+}
+export function availableStaff(d, date, timing, excludeEnquiryId = '') {
+  const isSlot = Boolean(timing && /^\d{2}:\d{2}$/.test(timing));
+  const start = isSlot ? minutes(timing) : null;
+  const occupiedByEnquiry = new Set(
+    d.Enquiries.filter(
+      (e) =>
+        e.id !== excludeEnquiryId &&
+        e.date === date &&
+        isSlot &&
+        e.timing === timing &&
+        !['Enrolled', 'Not Interested'].includes(e.status),
+    ).map((e) => e.staff),
+  );
+  const staffList = [];
+  for (const u of d.Users || []) {
+    if (u.role === 'Learner' || u.status !== 'Active') continue;
+    if (!occupiedByEnquiry.has(u.name)) staffList.push(u.name);
+  }
+  for (const i of d.Instructors || []) {
+    if (i.status !== 'Available' || i.leave === date) continue;
+    if (isSlot) {
+      if (i.shift === 'Morning' ? start >= 780 : start < 780) continue;
+      const busy = [...d.Lessons, ...d.Trials].some((x) => {
+        if (x.date !== date || !active(x) || x.instructor !== i.name)
+          return false;
+        const xStart = minutes(x.time);
+        const xEnd = xStart + (Number(course(d, x).minutes) || 45);
+        return xStart <= start && start < xEnd;
+      });
+      if (busy) continue;
+    }
+    if (!occupiedByEnquiry.has(i.name) && !staffList.includes(i.name))
+      staffList.push(i.name);
+  }
+  return staffList;
+}
+export function buildBreadcrumbs({
+  module,
+  modal,
+  titles = {},
+  permit = () => true,
+  go,
+  show,
+  closeModal,
+}) {
+  const hasModal = Boolean(modal && !modal.profile && permit(modal.k));
+  const items = [
+    {
+      label: 'Dashboard',
+      onClick:
+        module !== 'Dashboard' || hasModal ? () => go?.('Dashboard') : undefined,
+    },
+  ];
+  if (module !== 'Dashboard' && permit(module)) {
+    items.push({
+      label: titles[module] || module,
+      onClick: hasModal ? () => closeModal?.() : undefined,
+    });
+  }
+  if (!hasModal) return items;
+
+  if (modal.k !== module) {
+    items.push({
+      label: titles[modal.k] || modal.k,
+      onClick: () => go?.(modal.k),
+    });
+  }
+
+  const singular =
+    {
+      Lessons: 'Lesson',
+      Enquiries: 'Enquiry',
+      Vehicles: 'Vehicle',
+      Invoices: 'Invoice',
+      Progress: 'Progress',
+      Maintenance: 'Repair',
+      RTO: 'RTO Test',
+      Practice: 'Test',
+      Feedback: 'Feedback',
+    }[modal.k] || modal.k.replace(/ies$/, 'y').replace(/s$/, '');
+
+  const recordName = modal.row?.name || modal.row?.learner || modal.row?.id;
+
+  if (modal.edit) {
+    if (modal.row?.id) {
+      items.push({
+        label: recordName || `${singular} Details`,
+        onClick: () => show?.(modal.k, modal.row),
+      });
+      items.push({ label: modal.k === 'Progress' ? 'Review' : 'Edit' });
+    } else {
+      items.push({
+        label:
+          modal.k === 'Lessons'
+            ? 'Book Lesson'
+            : modal.k === 'Progress'
+              ? 'Review'
+              : `New ${singular}`,
+      });
+    }
+  } else if (modal.quiz) {
+    items.push({
+      label: modal.row?.name || 'Practice Test',
+      onClick: () => show?.(modal.k, modal.row),
+    });
+    items.push({ label: 'Quiz' });
+  } else {
+    const detailLabel = recordName || `${singular} Details`;
+    if (modal.tab && modal.tab !== 'Overview') {
+      items.push({
+        label: detailLabel,
+        onClick: () => show?.(modal.k, modal.row, 'Overview'),
+      });
+      items.push({ label: modal.tab });
+    } else {
+      items.push({ label: detailLabel });
+    }
+  }
+
+  return items;
+}
 export function validity(r) {
   if (!r.issued) return {};
   if (
@@ -235,12 +431,37 @@ export function save(data, key, input) {
     !docs.every((k) => r.files?.[k])
   )
     invalid('Attach all six fictional documents before verification');
+  if (
+    key === 'Enquiries' &&
+    r.timing &&
+    /^\d{2}:\d{2}$/.test(r.timing) &&
+    !['Enrolled', 'Not Interested'].includes(r.status)
+  ) {
+    const allowedStaff = availableStaff(d, r.date, r.timing, r.id);
+    if (!allowedStaff.includes(r.staff))
+      invalid('Selected staff member is unavailable for this date and slot');
+  }
   if (key === 'Enrollments') {
     const c = course(d, r);
     if (find(d.Learners, r.learner).name || c.status !== 'Active')
       invalid('Use a new learner and active course');
+    const enquiry = d.Enquiries.find(
+      (e) => (e.name || e.learner) === r.learner,
+    );
+    const mergedFiles = {
+      ...(enquiry?.files || {}),
+      ...(r.files || {}),
+    };
+    const mergedFileNames = {
+      ...(enquiry?.fileNames || {}),
+      ...(r.fileNames || {}),
+    };
     const l = put('Learners', {
       ...r,
+      ...(Object.keys(mergedFiles).length ? { files: mergedFiles } : {}),
+      ...(Object.keys(mergedFileNames).length
+        ? { fileNames: mergedFileNames }
+        : {}),
       name: r.learner,
       status: 'Active',
       extra: 0,

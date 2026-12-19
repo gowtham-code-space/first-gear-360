@@ -38,6 +38,8 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
     });
   const learnerLessons = role === 'Learner' && k === 'Lessons';
   const learnerLicences = role === 'Learner' && k === 'Licences';
+  const instructorLearners = role === 'Instructor' && k === 'Learners';
+  const instructorProgress = role === 'Instructor' && k === 'Progress';
   const views = ['Lessons', 'Trials'].includes(k)
     ? learnerLessons
       ? ['Day', 'Week', 'Month', 'Instructor', 'Learning Type', 'Table']
@@ -158,12 +160,13 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
                 f === 'learningType'
                   ? 'All Learning Types'
                   : 'All · ' + label(f);
-              if (role === 'Learner') {
+              if (role === 'Learner' || instructorProgress) {
                 return (
                   <SearchableSelect
                     key={f}
                     ariaLabel={fieldLabel}
                     value={filters[f] || ''}
+                    searchableThreshold={instructorProgress ? 0 : 10}
                     className={filters[f] ? 'selected' : ''}
                     onChange={(nextValue) => {
                       set({ ...filters, [f]: nextValue });
@@ -213,10 +216,12 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
               {fields[k]?.includes('date') && (
                 <Range {...{ value: range, set: choose, custom, change }} />
               )}
-              <div className="record-actions">
-                <button onClick={csv}>Export CSV</button>
-                <button onClick={() => print()}>Print</button>
-              </div>
+              {!instructorLearners && (
+                <div className="record-actions">
+                  <button onClick={csv}>Export CSV</button>
+                  <button onClick={() => print()}>Print</button>
+                </div>
+              )}
             </>
           ) : (
             view !== 'Pipeline' && (

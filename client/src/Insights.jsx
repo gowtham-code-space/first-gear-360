@@ -1,13 +1,25 @@
 import { RecordTable, expand, summaryColumns } from './RecordTable';
 import { useState } from 'react';
 import { money, day, list, sum, active, find } from './model';
-import { bill, course, hours, validity, credits } from './operations';
-export function Bars({ title, values, currency = false }) {
-  const max = Math.max(1, ...Object.values(values));
+import {
+  bill,
+  course,
+  hours,
+  validity,
+  credits,
+  missedLearnerSlots,
+  instructorBreakdownRecords,
+} from './operations';
+export function Bars({ title, values, currency = false, limit = 0 }) {
+  const [expanded, setExpanded] = useState(false);
+  const entries = Object.entries(values);
+  const max = Math.max(1, ...entries.map(([, n]) => n));
+  const remaining = limit > 0 ? Math.max(0, entries.length - limit) : 0;
+  const visible = remaining > 0 && !expanded ? entries.slice(0, limit) : entries;
   return (
     <article>
       <h2>{title}</h2>
-      {Object.entries(values).map(([k, n]) => (
+      {visible.map(([k, n]) => (
         <div className="bar" key={k}>
           <div className="row">
             {k}
@@ -18,6 +30,22 @@ export function Bars({ title, values, currency = false }) {
           </div>
         </div>
       ))}
+      {remaining > 0 && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+          style={{
+            width: '100%',
+            marginTop: '10px',
+            color: 'var(--accent)',
+            borderColor: 'transparent',
+            background: 'transparent',
+          }}
+        >
+          {expanded ? 'Show less' : 'Show ' + remaining + ' more'}
+        </button>
+      )}
     </article>
   );
 }
@@ -66,13 +94,13 @@ export function Range({ value, set, custom, change }) {
     </>
   );
 }
-export function Monthly({ rows, title }) {
+export function Monthly({ rows, title, limit = 0 }) {
   const values = {};
   for (const x of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
     const month = x.date.slice(0, 7);
     values[month] = (values[month] || 0) + Number(x.amount);
   }
-  return <Bars title={title} values={values} currency />;
+  return <Bars title={title} values={values} currency limit={limit} />;
 }
 export function LessonCredits({ values }) {
   const { purchased, extra, completed, late, reserved, remaining, available } =
@@ -160,32 +188,87 @@ export function Insights({ d, role, show, go, reports }) {
   const today = d.Lessons.filter((x) => x.date === day() && active(x)).sort(
     (a, b) => a.time.localeCompare(b.time),
   );
-  const queue = (title, k, rows) => (
-    <article>
-      <div className="row">
-        <h2>{title}</h2>
-        <button onClick={() => go(k)}>View all →</button>
-      </div>
-      {!rows.length && <p>Nothing scheduled</p>}
-      {rows.length > 0 && (
-        <RecordTable
-          title={title}
-          columns={
-            role === 'Learner' && k === 'Lessons'
-              ? ['time', 'learningType', 'status']
-              : summaryColumns(k, title)
-          }
-          rows={rows.slice(0, 5).map((x) => expand(d, k, x))}
-          onOpen={(x) =>
-            show(
-              k,
-              rows.find((y) => y.id === x.id),
-            )
-          }
-        />
-      )}
-    </article>
-  );
+  const [missedExpanded, setMissedExpanded] = useState(false);
+  const [breakdownExpanded, setBreakdownExpanded] = useState(false);
+  const missedLessons =
+    role === 'Receptionist'
+      ? missedLearnerSlots(d).map((x) => ({
+          ...expand(d, 'Lessons', x),
+          attendance:
+            x.status === 'No Show' && (!x.attendance || x.attendance === 'Pending')
+              ? 'No Show'
+              : x.attendance || '—',
+        }))
+      : [];
+  const breakdownRecords =
+    role === 'Receptionist' ? instructorBreakdownRecords(d) : [];
+  const queue = (
+    title,
+    k,
+    rows,
+    {
+      columns,
+      emptyText = 'Nothing scheduled',
+      expanded,
+      onToggleExpand,
+      onRowOpen,
+    } = {},
+  ) => {
+    const remaining = onToggleExpand ? Math.max(0, rows.length - 5) : 0;
+    const visibleRows =
+      remaining > 0 && !expanded ? rows.slice(0, 5) : rows;
+    return (
+      <article>
+        <div className="row">
+          <h2>{title}</h2>
+          <button onClick={() => go(k)}>View all →</button>
+        </div>
+        {!rows.length && <p>{emptyText}</p>}
+        {rows.length > 0 && (
+          <>
+            <RecordTable
+              title={title}
+              columns={
+                columns ||
+                (role === 'Learner' && k === 'Lessons'
+                  ? ['time', 'learningType', 'status']
+                  : summaryColumns(k, title))
+              }
+              rows={
+                columns
+                  ? visibleRows
+                  : visibleRows.map((x) => expand(d, k, x))
+              }
+              onOpen={(x) =>
+                onRowOpen
+                  ? onRowOpen(x)
+                  : show(
+                      k,
+                      rows.find((y) => y.id === x.id),
+                    )
+              }
+            />
+            {remaining > 0 && (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={onToggleExpand}
+                style={{
+                  width: '100%',
+                  marginTop: '10px',
+                  color: 'var(--accent)',
+                  borderColor: 'transparent',
+                  background: 'transparent',
+                }}
+              >
+                {expanded ? 'Show less' : 'Show ' + remaining + ' more'}
+              </button>
+            )}
+          </>
+        )}
+      </article>
+    );
+  };
   if (!['Owner', 'Accountant'].includes(role))
     return (
       <>
@@ -202,14 +285,49 @@ export function Insights({ d, role, show, go, reports }) {
         <div className="pair">
           {role === 'Mechanic' ? (
             queue('Reported vehicles', 'Vehicles', d.Vehicles)
+          ) : role === 'Receptionist' ? (
+            <>
+              {queue('Missed Learner Slots', 'Lessons', missedLessons, {
+                columns: [
+                  'learner',
+                  'date',
+                  'time',
+                  'instructor',
+                  'learningType',
+                  'attendance',
+                ],
+                emptyText: 'No missed learner slots',
+                expanded: missedExpanded,
+                onToggleExpand: () => setMissedExpanded((v) => !v),
+                onRowOpen: (x) =>
+                  show(
+                    'Lessons',
+                    d.Lessons.find((y) => y.id === x.id),
+                  ),
+              })}
+              {queue('Vehicle Breakdown Status', 'Vehicles', breakdownRecords, {
+                columns: [
+                  'vehicleDisplay',
+                  'issue',
+                  'reporter',
+                  'date',
+                  'repairStatus',
+                ],
+                emptyText: 'No reported vehicle breakdowns',
+                expanded: breakdownExpanded,
+                onToggleExpand: () => setBreakdownExpanded((v) => !v),
+                onRowOpen: (x) => {
+                  const vehicle = find(d.Vehicles, x.vehicle);
+                  if (vehicle.id) show('Vehicles', vehicle);
+                },
+              })}
+            </>
           ) : (
             <>
               {queue('Today’s lessons', 'Lessons', today)}
-              {role === 'Receptionist'
-                ? queue('Recent leads', 'Enquiries', d.Enquiries)
-                : role === 'Learner'
-                  ? queue('Licence status', 'Licences', d.Licences)
-                  : queue('Assessments', 'Progress', d.Progress)}
+              {role === 'Learner'
+                ? queue('Licence status', 'Licences', d.Licences)
+                : queue('Assessments', 'Progress', d.Progress)}
             </>
           )}
         </div>
@@ -341,23 +459,35 @@ export function Insights({ d, role, show, go, reports }) {
         }}
       />
       <div className="pair">
-        <Monthly title="Monthly revenue · all records" rows={d.Payments} />
-        <Monthly title="Monthly expenses · all records" rows={d.Expenses} />
+        <Monthly
+          title="Monthly revenue · all records"
+          rows={d.Payments}
+          limit={role === 'Accountant' ? 5 : 0}
+        />
+        <Monthly
+          title="Monthly expenses · all records"
+          rows={d.Expenses}
+          limit={role === 'Accountant' ? 5 : 0}
+        />
         <Bars
           title="Enrollments"
+          limit={role === 'Accountant' ? 5 : 0}
           values={by(
             d.Courses,
             (n) => filter(d.Enrollments).filter((x) => x.course === n).length,
           )}
         />
-        <Bars
-          title="Teaching hours"
-          values={by(d.Instructors, (n) =>
-            hours({ ...d, Lessons: lessons }, n),
-          )}
-        />
+        {role !== 'Accountant' && (
+          <Bars
+            title="Teaching hours"
+            values={by(d.Instructors, (n) =>
+              hours({ ...d, Lessons: lessons }, n),
+            )}
+          />
+        )}
         <Bars
           title="Vehicle usage · lessons"
+          limit={role === 'Accountant' ? 5 : 0}
           values={by(
             d.Vehicles,
             (n) =>
@@ -368,6 +498,7 @@ export function Insights({ d, role, show, go, reports }) {
         <Bars
           title="Running costs"
           currency
+          limit={role === 'Accountant' ? 5 : 0}
           values={by(
             d.Vehicles,
             (n) =>
