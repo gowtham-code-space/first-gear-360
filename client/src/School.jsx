@@ -1,3 +1,5 @@
+import { AccountantDashboard, InvoiceLines } from './Accountant';
+import { loadFinance, saveFinance, financeError, markRead } from './api/accountant';
 import { reminders } from './reminders';
 import { useState, useEffect, useRef } from 'react';
 import { Navigate, useParams, useNavigate } from 'react-router-dom';
@@ -43,6 +45,7 @@ import { Insights, Stats, Bars, LessonCredits } from './Insights';
 import { Records } from './Records';
 import {
   RecordTable,
+  numeric,
   expand,
   display,
   Badge,
@@ -120,6 +123,12 @@ function scope(data, role) {
   return d;
 }
 export default function School() {
+  const { user } = useAuth();
+  const finance = getUserRoleConfig(user)?.appRole === 'Accountant';
+  return <Workspace key={user?.id + ':' + finance} finance={finance} />;
+}
+
+function Workspace({ finance }) {
   const menuButton = useRef(null);
   const sidebar = useRef(null);
   const { roleSlug, module: rawModule = 'Dashboard' } = useParams(),
@@ -131,7 +140,9 @@ export default function School() {
     validModules.find(
       (name) => name.toLowerCase() === String(rawModule).toLowerCase(),
     ) || 'Dashboard';
-  const [data, set] = useState(load),
+  const [data, set] = useState(() => finance ? null : load()),
+    [loadError, fail] = useState(''),
+    [reload, retry] = useState(0),
     [modal, open] = useState(null),
     [mobile, toggle] = useState(false),
     [query, q] = useState(''),
@@ -144,7 +155,33 @@ export default function School() {
       return () => clearTimeout(t);
     }
   }, [toast]);
-  const notices = reminders(data),
+  useEffect(() => {
+    if (!finance) return;
+    const request = new AbortController();
+    fail('');
+    loadFinance(request.signal).then(set).catch((e) => {
+      if (!request.signal.aborted) fail(financeError(e));
+    });
+    return () => request.abort();
+  }, [finance, reload]);
+
+  useEffect(() => {
+    if (mobile && sidebar.current) sidebar.current.querySelector('button')?.focus();
+  }, [mobile]);
+  useEffect(() => {
+    open(null);
+  }, [roleSlug, module]);
+
+  if (!data || loadError) return (
+    <main>
+      {loadError ? <>
+        <p role="alert">{loadError}</p>
+        <button onClick={() => retry(reload + 1)}>Retry</button>
+        <button onClick={() => auth.logout()}>Log out</button>
+      </> : <p role="status">Loading accounting records...</p>}
+    </main>
+  );
+  const notices = finance ? [] : reminders(data),
     withAlerts = {
       ...data,
       Notifications: [...data.Notifications, ...notices],
@@ -166,13 +203,6 @@ export default function School() {
         (role === 'Instructor' &&
           ['Lessons', 'Progress', 'Maintenance'].includes(k)) ||
         (role === 'Learner' && ['Lessons', 'Feedback'].includes(k)));
-  useEffect(() => {
-    if (mobile && sidebar.current) sidebar.current.querySelector('button')?.focus();
-  }, [mobile]);
-  useEffect(() => {
-    open(null);
-  }, [roleSlug, module]);
-
   if (!roleConfig) {
     return <Navigate to={ROUTES.UNAUTHORIZED} replace />;
   }
@@ -208,6 +238,7 @@ export default function School() {
             ? { instructor: teacher }
             : {}),
         },
+        requestId: finance ? crypto.randomUUID() : undefined,
         edit: true,
       });
   function commit(next) {
@@ -215,7 +246,52 @@ export default function School() {
     set(next);
     tell('Saved on this device');
   }
+  async function saveAccount(k, row) {
+    try {
+      const id = await saveFinance(k, row, data, modal.requestId);
+      open(null);
+      const next = await loadFinance().catch((error) => {
+        fail('Saved, but the refresh failed. ' + financeError(error));
+        return null;
+      });
+      if (!next) return;
+      set(next);
+      tell('Saved');
+      const saved = next[k].find((x) => x.id === id);
+      if (saved) show(k, saved);
+    } catch (error) {
+      if (error.draftSaved) {
+        open(null);
+        retry((n) => n + 1);
+        tell(error.message);
+        return;
+      }
+      throw Error(financeError(error));
+    }
+  }
+
+  async function readAlerts(rows) {
+    try {
+      for (const row of rows) {
+        if (row.status !== 'Read' && !row.preview) await markRead(row.id);
+      }
+      const ids = new Set(rows.map((x) => x.id));
+      set({ ...data, Notifications: data.Notifications.map((x) =>
+        ids.has(x.id) ? { ...x, status: 'Read' } : x) });
+      open(null);
+    } catch (error) {
+      alert(financeError(error));
+    }
+  }
+
   function submit(k, row) {
+    if (finance && k === 'Notifications') {
+      if (row.id) return readAlerts([row]);
+      const preview = { ...row, preview: true, id: crypto.randomUUID() };
+      set({ ...data, Notifications: [preview, ...data.Notifications] });
+      tell('Reminder preview created');
+      return;
+    }
     if (
       role === 'Mechanic' &&
       k === 'Vehicles' &&
@@ -228,6 +304,7 @@ export default function School() {
       !confirm('Confirm ' + row.status + '?')
     )
       return;
+    if (finance) return saveAccount(k, row);
     const [next, r] = save(k === 'Notifications' ? withAlerts : data, k, row);
     commit(next);
     if (k === 'Enrollments') show('Learners', find(next.Learners, r.learner));
@@ -319,6 +396,7 @@ export default function School() {
               : expand(d, sourceTab, y).learner === name,
     );
     const hidden = [
+      'dbId', 'learnerId', 'preview',
       'history',
       'files',
       'fileNames',
@@ -397,12 +475,14 @@ export default function School() {
                 .map(([f, v]) => (
                   <div key={f}>
                     <dt>{heading(k, f)}</dt>
-                    <dd>
-                      {f === 'status' ? <Badge value={v} /> : display(f, v)}
+                    <dd className={numeric.has(f) ? 'number' : undefined}>
+                      {f === 'status' ? <Badge value={v} /> :
+                        k === 'Invoices' && f === 'service' ? money(v) : display(f, v)}
                     </dd>
                   </div>
                 ))}
             </dl>
+            {finance && k === 'Invoices' && <InvoiceLines id={r.dbId} />}
             {k === 'Notifications' && (
               <p>
                 Preview only · {d.Settings[0].channels} · {x.message}
@@ -410,6 +490,8 @@ export default function School() {
             )}
             <footer>
               {can(k) &&
+                !(finance && k === 'Invoices' && !['Unpaid', 'Draft', 'Overdue'].includes(r.status)) &&
+                !(finance && k === 'Expenses' && r.category === 'Instructor wages') &&
                 !['Payments', 'Enrollments', 'Notifications'].includes(k) &&
                 !(k === 'Lessons' && !active(r)) && (
                   <button onClick={() => edit(k, r)}>Edit</button>
@@ -592,7 +674,7 @@ export default function School() {
                   Schedule test
                 </button>
               )}
-              {k === 'Invoices' && can('Payments') && x.balance > 0 && (
+              {k === 'Invoices' && can('Payments') && x.balance > 0 && (!finance || !['Draft', 'Cancelled'].includes(x.status)) && (
                 <>
                   <button
                     onClick={() =>
@@ -770,7 +852,7 @@ export default function School() {
             <Icon icon={bell} />
             {d.Notifications.filter((x) => x.status === 'Unread').length}
           </button>
-          <span aria-label="Signed-in role">{role}</span>
+          <span className="current-role" aria-label="Signed-in role">{role}</span>
           <button
             className="selected"
             title="Profile"
@@ -843,7 +925,8 @@ export default function School() {
             <p role="alert">Access denied for this role</p>
           ) : (
             <>
-              {['Reports', 'Dashboard'].includes(module) && (
+              {finance && module === 'Dashboard' && <AccountantDashboard initial={data.overview} />}
+              {!finance && ['Reports', 'Dashboard'].includes(module) && (
                 <Insights
                   {...{ d, role, show, go }}
                   reports={module === 'Reports'}
@@ -950,7 +1033,7 @@ export default function School() {
               {module === 'Notifications' && (
                 <button
                   onClick={() =>
-                    commit({
+                    finance ? readAlerts(d.Notifications) : commit({
                       ...data,
                       Notifications: withAlerts.Notifications.map((x) =>
                         d.Notifications.includes(x)
@@ -990,7 +1073,7 @@ export default function School() {
         >
           {modal.profile ? (
             <>
-              <p>
+              <p className="profile-name">
                 <strong>{auth.user.name}</strong> · {role}
               </p>
               {auth.user.email && <p>{auth.user.email}</p>}

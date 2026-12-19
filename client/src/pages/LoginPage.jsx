@@ -142,11 +142,11 @@ export function LoginPage() {
   const oauthFailed = params.has('error');
 
   return (
-    <div className="min-h-dvh flex flex-col bg-background text-foreground">
+    <div className="account-page min-h-dvh flex flex-col bg-background text-foreground">
       <header className="border-b border-border bg-surface">
         <nav
           aria-label="Portal navigation"
-          className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-3.5"
+          className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6"
         >
           <Link
             to={ROUTES.LOGIN}
@@ -175,50 +175,13 @@ export function LoginPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 py-8 md:py-12">
-        <div className="mx-auto w-full max-w-5xl">
-          <div
-            className="relative bg-primary px-6 py-7 text-center text-primary-foreground md:py-9"
-            style={{
-              clipPath: 'polygon(0 9%, 100% 0%, 97% 91%, 3% 100%)',
-            }}
-          >
-            <h1
-              className="m-0 font-bold italic tracking-tight"
-              style={{ fontSize: 'clamp(26px, 3.2vw, 38px)', lineHeight: 1.15 }}
-            >
-              Welcome to{' '}
-              <span className="relative inline-block">
-                FirstGear 360
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 220 16"
-                  fill="none"
-                  className="mt-1 block h-3.5 w-full"
-                  preserveAspectRatio="none"
-                >
-                  <path
-                    d="M3 9 C60 2, 150 2, 217 6"
-                    stroke="var(--color-gold)"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M42 13 C95 9, 155 9, 200 11"
-                    stroke="var(--color-gold)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
-            </h1>
-          </div>
-        </div>
+        <h1 className="text-center text-primary">Welcome to FirstGear 360</h1>
 
-        <div className="mx-auto mt-10 grid w-full max-w-5xl grid-cols-1 items-start gap-10 md:grid-cols-[1.15fr_1fr] md:gap-14">
+        <div className="mx-auto mt-5 grid w-full max-w-5xl grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-8">
           <section
             id="about"
             aria-labelledby="portal-heading"
-            className="rounded-xl border border-border border-l-4 border-l-primary bg-surface p-8"
+            className="rounded-md border border-border bg-surface p-5 sm:p-6"
           >
             <h2
               id="portal-heading"
@@ -250,7 +213,7 @@ export function LoginPage() {
 
           <section
             aria-labelledby="auth-heading"
-            className="w-full rounded-xl border border-border bg-surface p-6 sm:p-7"
+            className="w-full rounded-md border border-border bg-surface p-5 sm:p-6"
           >
             <div className="flex items-baseline justify-between gap-4">
               <h2
@@ -273,7 +236,7 @@ export function LoginPage() {
 
             <div
               role="radiogroup"
-              aria-label="Account type for Google sign-in"
+              aria-label="Account type"
               className="mt-4 grid grid-cols-3 gap-2"
             >
               {PORTAL_GROUPS.map((group) => {
@@ -286,11 +249,6 @@ export function LoginPage() {
                     aria-checked={selected}
                     onClick={() => setPortalGroup(group.id)}
                     className={`${selected ? 'selected' : ''} gap-1.5 px-2.5 py-2 text-sm`}
-                    style={
-                      selected
-                        ? { borderColor: 'var(--color-primary)', borderWidth: '2px' }
-                        : undefined
-                    }
                   >
                     <Icon icon={group.icon} width={16} />
                     <span>{group.label}</span>

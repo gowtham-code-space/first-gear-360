@@ -35,13 +35,7 @@ export function Bars({ title, values, currency = false, limit = 0 }) {
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
-          style={{
-            width: '100%',
-            marginTop: '10px',
-            color: 'var(--accent)',
-            borderColor: 'transparent',
-            background: 'transparent',
-          }}
+          className="expand-summary"
         >
           {expanded ? 'Show less' : 'Show ' + remaining + ' more'}
         </button>
@@ -141,10 +135,12 @@ export function Stats({ values }) {
     </div>
   );
 }
-function Overview({ groups, title = 'School overview' }) {
+export function Overview({ groups, title = 'School overview', first }) {
+  const entries = Object.entries(groups);
+  if (first) entries.sort(([a], [b]) => Number(b === first) - Number(a === first));
   return (
     <section className="school-overview" aria-label={title}>
-      {Object.entries(groups).map(([title, metrics]) => (
+      {entries.map(([title, metrics]) => (
         <div key={title}>
           <h2>{title}</h2>
           <dl>
@@ -253,13 +249,7 @@ export function Insights({ d, role, show, go, reports }) {
                 type="button"
                 aria-expanded={expanded}
                 onClick={onToggleExpand}
-                style={{
-                  width: '100%',
-                  marginTop: '10px',
-                  color: 'var(--accent)',
-                  borderColor: 'transparent',
-                  background: 'transparent',
-                }}
+                className="expand-summary"
               >
                 {expanded ? 'Show less' : 'Show ' + remaining + ' more'}
               </button>
@@ -353,6 +343,7 @@ export function Insights({ d, role, show, go, reports }) {
         </small>
       </div>
       <Overview
+        first={role === 'Accountant' ? 'Finance' : undefined}
         groups={{
           Admissions: {
             'Active learners': d.Learners.filter((x) => x.status === 'Active')

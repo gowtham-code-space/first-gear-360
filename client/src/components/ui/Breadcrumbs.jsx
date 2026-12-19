@@ -7,7 +7,7 @@ import { ChevronRight } from 'lucide-react';
  * render as non-clickable text with `aria-current="page"` on the active item.
  */
 export function Breadcrumbs({ items = [] }) {
-  if (!items.length) return null;
+  if (items.length < 2) return null;
 
   return (
     <nav aria-label="Breadcrumb" className="breadcrumbs">
