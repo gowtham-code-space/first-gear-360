@@ -85,6 +85,25 @@ export function Stats({ values }) {
     </div>
   );
 }
+function Overview({ groups }) {
+  return (
+    <section className="school-overview" aria-label="School overview">
+      {Object.entries(groups).map(([title, metrics]) => (
+        <div key={title}>
+          <h2>{title}</h2>
+          <dl>
+            {Object.entries(metrics).map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </section>
+  );
+}
 export function Insights({ d, role, show, go, reports }) {
   const [range, set] = useState('This month'),
     [custom, change] = useState([day(-7), day()]);
@@ -184,22 +203,27 @@ export function Insights({ d, role, show, go, reports }) {
           From {from || 'first record'} to {to === '9999' ? 'latest' : to}
         </small>
       </div>
-      <Stats
-        values={{
-          'Active learners': d.Learners.filter((x) => x.status === 'Active')
-            .length,
-          'New enquiries': leads.length,
-          'Lessons today': today.length,
-          'Completed lessons': lessons.filter((x) => x.status === 'Completed')
-            .length,
-          'Available vehicles': d.Vehicles.filter(
-            (x) => x.status === 'Available',
-          ).length,
-          'Available instructors': d.Instructors.filter(
-            (x) => x.status === 'Available' && x.leave !== day(),
-          ).length,
-          Revenue: money(sum(payments, (x) => x.amount)),
-          Outstanding: money(sum(invoices, balance)),
+      <Overview
+        groups={{
+          Admissions: {
+            'Active learners': d.Learners.filter((x) => x.status === 'Active')
+              .length,
+            'New enquiries': leads.length,
+          },
+          Lessons: {
+            'Scheduled today': today.length,
+            Completed: lessons.filter((x) => x.status === 'Completed').length,
+          },
+          Availability: {
+            Vehicles: d.Vehicles.filter((x) => x.status === 'Available').length,
+            Instructors: d.Instructors.filter(
+              (x) => x.status === 'Available' && x.leave !== day(),
+            ).length,
+          },
+          Finance: {
+            Revenue: money(sum(payments, (x) => x.amount)),
+            Outstanding: money(sum(invoices, balance)),
+          },
         }}
       />
       <div className="pair">

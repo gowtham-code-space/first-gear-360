@@ -786,3 +786,64 @@ output {
     padding: 22px;
   }
 }
+
+.school-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  border: var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-border);
+  margin-block: 18px;
+}
+.school-overview > div {
+  background: var(--white);
+}
+.school-overview h2 {
+  padding: 12px 18px;
+  font-size: 14px;
+  letter-spacing: normal;
+  background: var(--color-surface-raised);
+  border-bottom: var(--line);
+}
+.school-overview dl {
+  display: block;
+  margin: 0;
+}
+.school-overview dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 60px;
+  padding: 10px 18px;
+}
+.school-overview dl > div + div {
+  border-top: var(--line);
+}
+.school-overview dt {
+  margin: 0;
+}
+.school-overview dd {
+  font-size: clamp(16px, 1.25vw, 20px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1300px) {
+  .school-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .school-overview {
+    grid-template-columns: 1fr;
+  }
+  .school-overview dl > div {
+    min-height: 44px;
+  }
+  .school-overview h2 {
+    padding-block: 8px;
+  }
+}
