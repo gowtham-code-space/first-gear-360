@@ -85,6 +85,7 @@ export const display = (f, v) =>
             'initial',
             'wages',
             'cost',
+            'repairCost',
             'rate',
             'bonus',
           ].includes(f)
@@ -97,7 +98,7 @@ export const display = (f, v) =>
             })
           : String(v ?? '') || '—';
 export const numeric = new Set(
-  'price amount lessons minutes active hours workload score passing initial extra extraPrice government rate bonus wages odometer cost quantity paid total balance rating gst'.split(
+  'price amount lessons minutes active hours workload score passing initial extra extraPrice government rate bonus wages odometer cost repairCost quantity paid total balance rating gst'.split(
     ' ',
   ),
 );
@@ -167,6 +168,7 @@ export const heading = (k, f) =>
     reference: 'Licence reference',
     issued: 'Issue date',
     expiry: 'Expiry date',
+    repairCost: 'Repair Cost (₹)',
   })[f] || label(f);
 export function RecordTable({ title, columns, rows, onOpen, sort, order }) {
   return (

@@ -26,7 +26,14 @@ import {
   sum,
   active,
 } from './model';
-import { save, credits, bill, minutes, course } from './operations';
+import {
+  save,
+  credits,
+  bill,
+  minutes,
+  course,
+  instructorReportedVehicles,
+} from './operations';
 import { Editor, Quiz, Modal, label } from './Editor';
 import { Insights, Stats, Bars, LessonCredits } from './Insights';
 import { Records } from './Records';
@@ -80,10 +87,12 @@ function scope(data, role) {
       d.Invoices.some((y) => y.id === x.invoice),
     );
   }
-  if (role === 'Mechanic')
-    d.Notifications = data.Notifications.filter((x) =>
-      ['Maintenance', 'Vehicles'].includes(x.related),
+  if (role === 'Mechanic') {
+    d.Vehicles = instructorReportedVehicles(data);
+    d.Notifications = data.Notifications.filter(
+      (x) => x.related === 'Vehicles',
     );
+  }
   if (role === 'Accountant')
     d.Notifications = data.Notifications.filter((x) =>
       ['Invoices', 'Payments', 'Payroll'].includes(x.related),
@@ -186,6 +195,13 @@ export default function School() {
   }
   function submit(k, row) {
     if (
+      role === 'Mechanic' &&
+      k === 'Vehicles' &&
+      (!row.id ||
+        !instructorReportedVehicles(data).some((v) => v.id === row.id))
+    )
+      throw Error('Only instructor-reported vehicles can be edited');
+    if (
       ['Cancelled', 'Inactive', 'Breakdown'].includes(row.status) &&
       !confirm('Confirm ' + row.status + '?')
     )
@@ -196,7 +212,9 @@ export default function School() {
     else if (k === 'Lessons') {
       go('Lessons');
       show(k, r);
-    } else show(k, r);
+    } else if (role === 'Mechanic' && k === 'Vehicles' && r.status === 'Available')
+      go('Vehicles');
+    else show(k, r);
   }
   function action(k, row) {
     try {
@@ -743,6 +761,7 @@ export default function School() {
             ) : (
               can(module) &&
               !(role === 'Instructor' && module === 'Lessons') &&
+              !(role === 'Mechanic' && module === 'Vehicles') &&
               !['Notifications', 'Settings'].includes(module) && (
                 <button
                   className="primary"

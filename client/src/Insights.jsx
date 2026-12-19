@@ -201,10 +201,7 @@ export function Insights({ d, role, show, go, reports }) {
         ) : null}
         <div className="pair">
           {role === 'Mechanic' ? (
-            <>
-              {queue('Workshop', 'Maintenance', d.Maintenance)}
-              {queue('Next services', 'Vehicles', d.Vehicles)}
-            </>
+            queue('Reported vehicles', 'Vehicles', d.Vehicles)
           ) : (
             <>
               {queue('Today’s lessons', 'Lessons', today)}

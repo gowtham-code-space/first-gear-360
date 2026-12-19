@@ -9,6 +9,7 @@ import {
   minutes,
   bill,
   validity,
+  latestInstructorReport,
 } from './operations';
 export const label = (f) =>
   ({
@@ -24,6 +25,7 @@ export const label = (f) =>
     methods: 'Methods separated by |',
     time: 'Start time',
     learningType: 'Learning Type',
+    repairCost: 'Repair Cost (₹)',
   })[f] || f.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase());
 export function Modal({ title, close, children }) {
   const ref = useRef();
@@ -103,14 +105,16 @@ export function Editor({ d, visible, k, row, submit, role }) {
     course: d.Courses.filter((x) => x.status === 'Active').map((x) => x.name),
     instructor: d.Instructors.map((x) => x.name),
   };
+  const mechanicVehicle = role === 'Mechanic' && k === 'Vehicles';
   const keys = wizard
     ? steps.join(' ').split(' ')
     : fields[k]
       .split(' ')
       .map((f) => (learnerBooking && f === 'vehicle' ? 'learningType' : f))
-      .concat(lesson && role !== 'Learner' ? ['school'] : []);
+      .concat(lesson && role !== 'Learner' ? ['school'] : [])
+      .concat(mechanicVehicle ? ['repairCost'] : []);
   const optional =
-    'notes remarks leave retest gst issued files extra bonus government'
+    'notes remarks leave retest gst issued files extra bonus government repairCost'
       .split(' ')
       .concat(k === 'Trials' ? ['feedback'] : [])
       .concat(k === 'Expenses' ? ['vehicle'] : []);
@@ -126,7 +130,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
         : ['email', 'month'].includes(f)
           ? f
           : skills.includes(f) ||
-            'price lessons minutes passing initial quantity amount cost rate odometer experience government gst extra bonus hours extraPrice'
+            'price lessons minutes passing initial quantity amount cost repairCost rate odometer experience government gst extra bonus hours extraPrice'
               .split(' ')
               .includes(f)
             ? 'number'
@@ -178,6 +182,11 @@ export function Editor({ d, visible, k, row, submit, role }) {
         (t) => !conflict(d, { ...base, time: t }, false),
       );
       if (firstOpen) base.time = firstOpen;
+    }
+    if (mechanicVehicle && base.name) {
+      const report = latestInstructorReport(d, base.name);
+      if (base.repairCost == null || base.repairCost === '')
+        base.repairCost = report?.cost ?? '';
     }
     return base;
   });
@@ -285,6 +294,8 @@ export function Editor({ d, visible, k, row, submit, role }) {
               : ['Scheduled'];
           if (f === 'status' && lesson && role === 'Instructor')
             opts = ['Confirmed', 'In Progress', 'Completed', 'No Show'];
+          if (f === 'status' && mechanicVehicle)
+            opts = ['Under Maintenance', 'Breakdown', 'Available'];
           return (
             <label key={f}>
               {label(f)}
@@ -361,6 +372,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
                       'initial',
                       'government',
                       'rate',
+                      'repairCost',
                     ].includes(f)
                       ? '0.01'
                       : undefined

@@ -72,6 +72,25 @@ export function conflict(d, r, trial = false) {
       if (x[k] === r[k]) return k + ' already booked';
   }
 }
+export const reportedVehicleStatuses = ['Under Maintenance', 'Breakdown'];
+export function latestInstructorReport(d, vehicleName) {
+  const instructors = new Set(d.Instructors.map((x) => x.name));
+  return (
+    d.Maintenance.find(
+      (m) =>
+        m.vehicle === vehicleName &&
+        m.status !== 'Completed' &&
+        instructors.has(m.reporter),
+    ) || null
+  );
+}
+export function instructorReportedVehicles(d) {
+  return d.Vehicles.filter(
+    (v) =>
+      reportedVehicleStatuses.includes(v.status) &&
+      Boolean(latestInstructorReport(d, v.name)),
+  );
+}
 export function validity(r) {
   if (!r.issued) return {};
   if (
@@ -406,6 +425,31 @@ export function save(data, key, input) {
     invalid('Payroll already exists for this month');
   if (key === 'Settings' && r.opens >= r.closes)
     invalid('Closing time must follow opening');
+  if (key === 'Vehicles') {
+    const hasRepairCost = r.repairCost !== undefined && r.repairCost !== '';
+    if (hasRepairCost) {
+      const costValue = Number(r.repairCost);
+      if (!Number.isFinite(costValue) || costValue < 0)
+        invalid('Repair cost must be a non-negative number');
+      r.repairCost = costValue;
+    }
+    const report = latestInstructorReport(d, r.name);
+    if (report && (hasRepairCost || (old && r.status !== old.status))) {
+      const nextMaintenanceStatus =
+        r.status === 'Available'
+          ? 'Completed'
+          : r.status === 'Breakdown'
+            ? 'Breakdown'
+            : r.status === 'Under Maintenance'
+              ? 'Under Maintenance'
+              : report.status;
+      put('Maintenance', {
+        ...report,
+        ...(hasRepairCost ? { cost: r.repairCost } : {}),
+        status: nextMaintenanceStatus,
+      });
+    }
+  }
   put(key, r);
   return [d, r];
 }

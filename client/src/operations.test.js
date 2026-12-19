@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seed, day, docs, find } from './model.js';
-import { save, conflict, credits, late, bill, validity } from './operations.js';
+import { seed, day, docs, find, roles } from './model.js';
+import {
+  save,
+  conflict,
+  credits,
+  late,
+  bill,
+  validity,
+  instructorReportedVehicles,
+  latestInstructorReport,
+} from './operations.js';
 const d = seed(),
   slot = {
     learner: 'Kavya Patil',
@@ -162,4 +171,69 @@ test('incomplete or malformed licence dates do not break the list', () => {
     assert.equal(result.warning, 'Invalid issue date');
     assert.equal(result.eligible, undefined);
   }
+});
+test('mechanic sees only instructor-reported vehicles and syncs repair cost and status', () => {
+  assert.equal(roles.Mechanic, 'Vehicles');
+  const a = seed();
+  // Seeded Car 12 is reported by instructor Dev Shah as Under Maintenance
+  assert.deepEqual(
+    instructorReportedVehicles(a).map((v) => v.name),
+    ['Car 12'],
+  );
+  // Non-instructor report must not appear
+  const [b] = save(a, 'Maintenance', {
+    vehicle: 'Car 2',
+    date: day(),
+    time: '09:00',
+    issue: 'Tyre check',
+    reporter: 'Office Staff',
+    status: 'Under Maintenance',
+    cost: 0,
+  });
+  assert.equal(
+    instructorReportedVehicles(b).some((v) => v.name === 'Car 2'),
+    false,
+  );
+  // Instructor-reported Breakdown vehicle appears
+  const [c] = save(b, 'Maintenance', {
+    vehicle: 'Car 3',
+    date: day(),
+    time: '10:00',
+    issue: 'Clutch fault',
+    reporter: 'Meera Joshi',
+    status: 'Breakdown',
+    cost: 0,
+  });
+  assert.equal(
+    instructorReportedVehicles(c).some((v) => v.name === 'Car 3'),
+    true,
+  );
+  // Negative repair cost is rejected
+  const car3 = find(c.Vehicles, 'Car 3');
+  assert.throws(
+    () => save(c, 'Vehicles', { ...car3, repairCost: -10 }),
+    /non-negative/,
+  );
+  // Valid decimal repair cost persists on both vehicle and maintenance record
+  const [e] = save(c, 'Vehicles', {
+    ...car3,
+    repairCost: '1250.50',
+    status: 'Under Maintenance',
+  });
+  assert.equal(find(e.Vehicles, 'Car 3').repairCost, 1250.5);
+  assert.equal(latestInstructorReport(e, 'Car 3').cost, 1250.5);
+  // Marking vehicle Available marks maintenance Completed and removes it from Mechanic list
+  const [f] = save(e, 'Vehicles', {
+    ...find(e.Vehicles, 'Car 3'),
+    status: 'Available',
+  });
+  assert.equal(find(f.Vehicles, 'Car 3').status, 'Available');
+  assert.equal(
+    f.Maintenance.find((m) => m.vehicle === 'Car 3').status,
+    'Completed',
+  );
+  assert.equal(
+    instructorReportedVehicles(f).some((v) => v.name === 'Car 3'),
+    false,
+  );
 });

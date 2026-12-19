@@ -65,7 +65,7 @@ export const roles = {
     'Courses Lessons Practice Attempts Licences Invoices Payments Feedback',
   Instructor: 'Lessons Learners Progress Maintenance Feedback Instructors',
   Parent: 'Lessons Progress Invoices Payments',
-  Mechanic: 'Vehicles Maintenance',
+  Mechanic: 'Vehicles',
   Accountant: 'Invoices Payments Payroll Expenses Reports',
 };
 export const statuses = {
