@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { fields, docs, list, find, day, statuses, roles, money } from './model';
+import { SearchableSelect } from './components/ui/SearchableSelect';
 import {
   course,
   credits,
@@ -65,9 +66,9 @@ export function Editor({ d, visible, k, row, submit, role }) {
   const learnerBooking = role === 'Learner' && lesson;
   const slots = booking
     ? list(
-        Math.max(0, Math.floor((minutes(s.closes) - minutes(s.opens)) / 15)),
-        (i) => clock(minutes(s.opens) + 15 * i),
-      )
+      Math.max(0, Math.floor((minutes(s.closes) - minutes(s.opens)) / 15)),
+      (i) => clock(minutes(s.opens) + 15 * i),
+    )
     : [];
   const options = {
     status: statuses[k] || 'Active|Inactive',
@@ -105,9 +106,9 @@ export function Editor({ d, visible, k, row, submit, role }) {
   const keys = wizard
     ? steps.join(' ').split(' ')
     : fields[k]
-        .split(' ')
-        .map((f) => (learnerBooking && f === 'vehicle' ? 'learningType' : f))
-        .concat(lesson && role !== 'Learner' ? ['school'] : []);
+      .split(' ')
+      .map((f) => (learnerBooking && f === 'vehicle' ? 'learningType' : f))
+      .concat(lesson && role !== 'Learner' ? ['school'] : []);
   const optional =
     'notes remarks leave retest gst issued files extra bonus government'
       .split(' ')
@@ -125,9 +126,9 @@ export function Editor({ d, visible, k, row, submit, role }) {
         : ['email', 'month'].includes(f)
           ? f
           : skills.includes(f) ||
-              'price lessons minutes passing initial quantity amount cost rate odometer experience government gst extra bonus hours extraPrice'
-                .split(' ')
-                .includes(f)
+            'price lessons minutes passing initial quantity amount cost rate odometer experience government gst extra bonus hours extraPrice'
+              .split(' ')
+              .includes(f)
             ? 'number'
             : 'text';
   }
@@ -289,22 +290,51 @@ export function Editor({ d, visible, k, row, submit, role }) {
               {label(f)}
               {props.required && !props.disabled && <span aria-hidden="true"> *</span>}
               {opts ? (
-                <select {...props}>
-                  {optional.includes(f) && <option value="">None</option>}
-                  {[
-                    ...new Set([
-                      ...opts,
-                      ...(props.value ? [props.value] : []),
-                    ]),
-                  ].map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                      {f === 'invoice'
-                        ? ' · ' + d.Invoices.find((x) => x.id === v)?.learner
-                        : ''}
-                    </option>
-                  ))}
-                </select>
+                role === 'Learner' ? (
+                  <SearchableSelect
+                    value={props.value}
+                    disabled={props.disabled}
+                    required={props.required}
+                    ariaLabel={label(f)}
+                    onChange={(nextValue) => update(f, nextValue)}
+                    options={[
+                      ...(optional.includes(f)
+                        ? [{ value: '', label: 'None' }]
+                        : []),
+                      ...[
+                        ...new Set([
+                          ...opts,
+                          ...(props.value ? [props.value] : []),
+                        ]),
+                      ].map((v) => ({
+                        value: v,
+                        label:
+                          v +
+                          (f === 'invoice'
+                            ? ' · ' +
+                              d.Invoices.find((x) => x.id === v)?.learner
+                            : ''),
+                      })),
+                    ]}
+                  />
+                ) : (
+                  <select {...props}>
+                    {optional.includes(f) && <option value="">None</option>}
+                    {[
+                      ...new Set([
+                        ...opts,
+                        ...(props.value ? [props.value] : []),
+                      ]),
+                    ].map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                        {f === 'invoice'
+                          ? ' · ' + d.Invoices.find((x) => x.id === v)?.learner
+                          : ''}
+                      </option>
+                    ))}
+                  </select>
+                )
               ) : (
                 <input
                   {...props}
@@ -316,7 +346,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
                     type(f) === 'date'
                       ? undefined
                       : skills.includes(f) ||
-                          ['quantity', 'minutes', 'lessons'].includes(f)
+                        ['quantity', 'minutes', 'lessons'].includes(f)
                         ? 1
                         : 0
                   }
@@ -407,26 +437,21 @@ export function Editor({ d, visible, k, row, submit, role }) {
             <div className="form">
               <label>
                 Available Time Slots *
-                <select
+                <SearchableSelect
                   value={r.time ?? ''}
                   required
-                  onChange={(e) => update('time', e.target.value)}
-                >
-                  {slots.every((time) => conflict(d, { ...r, time }, false)) && (
-                    <option value="" disabled>
-                      No available time slots
-                    </option>
-                  )}
-                  {slots.map((time) => {
+                  ariaLabel="Available Time Slots"
+                  placeholder="No available time slots"
+                  onChange={(nextTime) => update('time', nextTime)}
+                  options={slots.map((time) => {
                     const reason = conflict(d, { ...r, time }, false);
-                    return (
-                      <option key={time} value={time} disabled={!!reason}>
-                        {time}
-                        {reason ? ' · ' + reason : ''}
-                      </option>
-                    );
+                    return {
+                      value: time,
+                      label: time + (reason ? ' · ' + reason : ''),
+                      disabled: Boolean(reason),
+                    };
                   })}
-                </select>
+                />
               </label>
             </div>
           ) : (
@@ -521,7 +546,7 @@ export function Quiz({ test, d, submit }) {
             onClick={() => {
               const score = Math.round(
                 (100 * qs.filter((x, i) => answers[i] === x.correct).length) /
-                  qs.length,
+                qs.length,
               );
               submit('Attempts', {
                 learner: 'Anaya Patil',

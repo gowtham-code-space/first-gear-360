@@ -3,6 +3,7 @@ import { fields, day, list, statuses } from './model';
 import { period, Range } from './Insights';
 import { Badge, RecordTable, expand, columnsFor, numeric } from './RecordTable';
 import { label } from './Editor';
+import { SearchableSelect } from './components/ui/SearchableSelect';
 export function Records({ d, k, show, edit, can, role }) {
   const [query, q] = useState(''),
     [filters, set] = useState({}),
@@ -139,21 +140,43 @@ export function Records({ d, k, show, edit, can, role }) {
               p(0);
             }}
           />
-          {[
-            'status',
-            'course',
-            learnerLessons ? 'learningType' : 'vehicle',
-            'instructor',
-          ]
+          {(learnerLessons
+            ? ['status', 'learningType', 'instructor']
+            : ['status', 'course', 'vehicle', 'instructor']
+          )
             .filter((f) => all.some((x) => x[f]))
             .map((f) => {
               const opts =
                 f === 'learningType'
                   ? ['Car + Bike', 'Car', 'Bike']
                   : [...new Set(all.map((x) => x[f]).filter(Boolean))];
+              const fieldLabel =
+                f === 'learningType' ? 'Learning Type' : label(f);
+              const allLabel =
+                f === 'learningType'
+                  ? 'All Learning Types'
+                  : 'All · ' + label(f);
+              if (role === 'Learner') {
+                return (
+                  <SearchableSelect
+                    key={f}
+                    ariaLabel={fieldLabel}
+                    value={filters[f] || ''}
+                    className={filters[f] ? 'selected' : ''}
+                    onChange={(nextValue) => {
+                      set({ ...filters, [f]: nextValue });
+                      p(0);
+                    }}
+                    options={[
+                      { value: '', label: allLabel },
+                      ...opts.map((v) => ({ value: v, label: v })),
+                    ]}
+                  />
+                );
+              }
               return (
                 <select
-                  aria-label={f === 'learningType' ? 'Learning Type' : label(f)}
+                  aria-label={fieldLabel}
                   value={filters[f] || ''}
                   className={filters[f] ? 'selected' : ''}
                   key={f}
@@ -162,11 +185,7 @@ export function Records({ d, k, show, edit, can, role }) {
                     p(0);
                   }}
                 >
-                  <option value="">
-                    {f === 'learningType'
-                      ? 'All Learning Types'
-                      : 'All · ' + label(f)}
-                  </option>
+                  <option value="">{allLabel}</option>
                   {opts.map((v) => (
                     <option key={v}>{v}</option>
                   ))}
