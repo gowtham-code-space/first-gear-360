@@ -1,40 +1,36 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { ROLES } from './constants/roles.js';
-import { ROUTES } from './constants/routes.js';
-import { AuthProvider } from './context/AuthContext.jsx';
-import { AuthCallbackPage } from './pages/AuthCallbackPage.jsx';
-import { HomePage } from './pages/HomePage.jsx';
-import { LoginPage } from './pages/LoginPage.jsx';
-import { NotFoundPage } from './pages/NotFoundPage.jsx';
-import { UnauthorizedPage } from './pages/UnauthorizedPage.jsx';
-import { ProtectedRoute } from './routes/ProtectedRoute.jsx';
-import { PublicRoute } from './routes/PublicRoute.jsx';
-import { RoleRoute } from './routes/RoleRoute.jsx';
-
+import { AuthProvider } from './context/AuthContext';
+import { AuthCallbackPage } from './pages/AuthCallbackPage';
+import { useAuth } from './hooks/useAuth';
+import School from './School';
+function Login() {
+  const { loginWithGoogle } = useAuth();
+  return (
+    <main>
+      <article>
+        <h1>FirstGear 360</h1>
+        <p>FirstGear Driving School · Pune</p>
+        {location.search.includes('error') && (
+          <p>Google sign-in failed. Please retry.</p>
+        )}
+        <button className="primary" onClick={loginWithGoogle}>
+          Continue with Google
+        </button>{' '}
+        <a href="/">Explore demo</a>
+      </article>
+    </main>
+  );
+}
 export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route element={<PublicRoute />}>
-            <Route path={ROUTES.LOGIN} element={<LoginPage />} />
-          </Route>
-
-          <Route path={ROUTES.AUTH_CALLBACK} element={<AuthCallbackPage />} />
-          <Route path={ROUTES.UNAUTHORIZED} element={<UnauthorizedPage />} />
-
-          <Route element={<ProtectedRoute />}>
-            <Route path={ROUTES.HOME} element={<HomePage />} />
-            <Route element={<RoleRoute allowedRoles={[ROLES.ADMIN]} />}>
-              {/* Role-gated routes plug in here as ERP modules are added */}
-            </Route>
-          </Route>
-
-          <Route path="*" element={<NotFoundPage />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/:module?" element={<School />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
   );
 }
-
-export default App;

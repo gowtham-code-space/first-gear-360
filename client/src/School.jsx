@@ -1,0 +1,896 @@
+import { reminders } from './reminders';
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Icon } from '@iconify/react';
+import gauge from '@iconify-icons/lucide/layout-dashboard';
+import users from '@iconify-icons/lucide/users';
+import car from '@iconify-icons/lucide/car';
+import book from '@iconify-icons/lucide/book-open';
+import calendar from '@iconify-icons/lucide/calendar-days';
+import wallet from '@iconify-icons/lucide/wallet';
+import file from '@iconify-icons/lucide/files';
+import bell from '@iconify-icons/lucide/bell';
+import menu from '@iconify-icons/lucide/menu';
+import settings from '@iconify-icons/lucide/settings';
+import search from '@iconify-icons/lucide/search';
+import { useAuth } from './hooks/useAuth';
+import {
+  day,
+  seed,
+  fields,
+  roles,
+  titles,
+  groups,
+  find,
+  money,
+  sum,
+  active,
+} from './model';
+import { save, credits, bill, minutes, course } from './operations';
+import { Editor, Quiz, Modal, label } from './Editor';
+import { Insights, Stats, Bars } from './Insights';
+import { Records, expand, display, Badge } from './Records';
+const key = 'firstgear-demo-v1',
+  learner = 'Anaya Patil',
+  teacher = 'Meera Joshi';
+const icons = {
+  Dashboard: gauge,
+  Lessons: calendar,
+  Trials: calendar,
+  Instructors: users,
+  Learners: users,
+  Enquiries: users,
+  Progress: book,
+  Courses: book,
+  Vehicles: car,
+  Maintenance: car,
+  Fines: car,
+  Invoices: wallet,
+  Payments: wallet,
+  Expenses: wallet,
+  Payroll: wallet,
+  Notifications: bell,
+  Settings: settings,
+  Reports: gauge,
+};
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || seed();
+  } catch {
+    return seed();
+  }
+}
+function scope(data, role) {
+  const d = { ...data };
+  if (['Learner', 'Parent'].includes(role)) {
+    for (const k of Object.keys(fields))
+      if (fields[k].includes('learner'))
+        d[k] = data[k].filter((x) => x.learner === learner);
+    d.Learners = data.Learners.filter((x) => x.name === learner);
+    d.Courses = data.Courses.filter((x) => x.name === d.Learners[0].course);
+    d.Payments = data.Payments.filter((x) =>
+      d.Invoices.some((y) => y.id === x.invoice),
+    );
+  }
+  if (role === 'Mechanic')
+    d.Notifications = data.Notifications.filter((x) =>
+      ['Maintenance', 'Vehicles'].includes(x.related),
+    );
+  if (role === 'Accountant')
+    d.Notifications = data.Notifications.filter((x) =>
+      ['Invoices', 'Payments', 'Payroll'].includes(x.related),
+    );
+  if (role === 'Instructor') {
+    d.Lessons = data.Lessons.filter((x) => x.instructor === teacher);
+    d.Learners = data.Learners.filter(
+      (x) =>
+        x.instructor === teacher || d.Lessons.some((y) => y.learner === x.name),
+    );
+    d.Progress = data.Progress.filter((x) =>
+      d.Learners.some((y) => y.name === x.learner),
+    );
+    d.Instructors = data.Instructors.filter((x) => x.name === teacher);
+    d.Feedback = data.Feedback.filter((x) => x.instructor === teacher);
+    d.Notifications = data.Notifications.filter((x) =>
+      d.Learners.some((y) => y.name === x.learner),
+    );
+  }
+  return d;
+}
+export default function School() {
+  const { module = 'Dashboard' } = useParams(),
+    nav = useNavigate(),
+    auth = useAuth();
+  const [data, set] = useState(load),
+    [role, switchRole] = useState(() =>
+      Object.hasOwn(roles, sessionStorage.demoRole)
+        ? sessionStorage.demoRole
+        : 'Owner',
+    ),
+    [modal, open] = useState(null),
+    [mobile, toggle] = useState(false),
+    [query, q] = useState(''),
+    [report, choose] = useState('Enrollments'),
+    [toast, tell] = useState('');
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => tell(''), 3500);
+      return () => clearTimeout(t);
+    }
+  }, [toast]);
+  const notices = reminders(data),
+    withAlerts = {
+      ...data,
+      Notifications: [...data.Notifications, ...notices],
+    },
+    d = scope(withAlerts, role),
+    allowed = [
+      'Dashboard',
+      'Notifications',
+      ...(role === 'Owner' ? roles.Owner : roles[role].split(' ')),
+    ];
+  const permit = (k) => allowed.includes(k),
+    can = (k) =>
+      permit(k) &&
+      !['Dashboard', 'Attempts', 'Reports'].includes(k) &&
+      (role === 'Owner' ||
+        role === 'Receptionist' ||
+        role === 'Accountant' ||
+        role === 'Mechanic' ||
+        (role === 'Instructor' &&
+          ['Lessons', 'Progress', 'Maintenance'].includes(k)) ||
+        (role === 'Learner' && ['Lessons', 'Feedback'].includes(k)));
+  const go = (k) => {
+    open(null);
+    toggle(false);
+    q('');
+    nav('/' + k);
+    window.scrollTo(0, 0);
+  };
+  const show = (k, row, tab = 'Overview') => open({ k, row, tab }),
+    edit = (k, row = {}) =>
+      open({
+        k,
+        row: {
+          ...row,
+          ...(role === 'Learner' ? { learner } : {}),
+          ...(role === 'Instructor' && ['Lessons', 'Progress'].includes(k)
+            ? { instructor: teacher }
+            : {}),
+        },
+        edit: true,
+      });
+  function commit(next) {
+    localStorage.setItem(key, JSON.stringify(next));
+    set(next);
+    tell('Saved on this device');
+  }
+  function submit(k, row) {
+    if (
+      ['Cancelled', 'Inactive', 'Breakdown'].includes(row.status) &&
+      !confirm('Confirm ' + row.status + '?')
+    )
+      return;
+    const [next, r] = save(k === 'Notifications' ? withAlerts : data, k, row);
+    commit(next);
+    if (k === 'Enrollments') show('Learners', find(next.Learners, r.learner));
+    else if (k === 'Lessons') {
+      go('Lessons');
+      show(k, r);
+    } else show(k, r);
+  }
+  function action(k, row) {
+    try {
+      submit(k, row);
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  const link = (k) => (
+    <button
+      key={k}
+      className={module === k ? 'selected' : ''}
+      onClick={() => go(k)}
+    >
+      <Icon icon={icons[k] || file} />
+      {titles[k] || k}
+    </button>
+  );
+  const reportKeys = (
+    role === 'Accountant'
+      ? 'Payments Invoices Expenses Payroll'
+      : 'Enrollments Enquiries Payments Invoices Expenses Vehicles Lessons Instructors Licences RTO Maintenance'
+  ).split(' ');
+  const listKey =
+    module === 'Reports'
+      ? reportKeys.includes(report)
+        ? report
+        : reportKeys[0]
+      : module;
+  function detail(k, r, tab) {
+    const x = expand(d, k, r),
+      name = r.name || r.learner;
+    const related =
+      {
+        Learners: [
+          'Enrollments',
+          'Documents',
+          'Lessons',
+          'Progress',
+          'Attempts',
+          'Licences',
+          'Invoices',
+          'Payments',
+          'Feedback',
+        ],
+        Instructors: ['Lessons', 'Learners', 'Progress', 'Feedback'],
+        Vehicles: ['Lessons', 'Maintenance', 'Expenses', 'Fines'],
+        Invoices: ['Payments'],
+        Licences: ['RTO'],
+        Fines: ['Lessons'],
+      }[k] || [];
+
+    const tabs = [
+      'Overview',
+      ...related.filter((t) =>
+        t === 'Documents'
+          ? ['Owner', 'Receptionist', 'Learner'].includes(role)
+          : permit(t),
+      ),
+      'History',
+    ];
+    const rows = d[tab]?.filter((y) =>
+      k === 'Invoices'
+        ? y.invoice === r.id
+        : k === 'Fines'
+          ? y.vehicle === r.vehicle &&
+            y.date === r.date &&
+            minutes(y.time) <= minutes(r.time) &&
+            minutes(y.time) + Number(course(d, y).minutes) > minutes(r.time)
+          : k === 'Vehicles'
+            ? y.vehicle === name
+            : k === 'Instructors'
+              ? y.instructor === name
+              : expand(d, tab, y).learner === name,
+    );
+    const hidden = [
+      'history',
+      'files',
+      'recovery',
+      'profile',
+      ...(!['Owner', 'Receptionist', 'Learner'].includes(role)
+        ? ['signature', 'emergency', 'birth', 'address', 'email']
+        : []),
+    ];
+    return (
+      <>
+        <div className="tools">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              className={tab === t ? 'selected' : ''}
+              onClick={() => show(k, r, t)}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        {tab === 'Overview' ? (
+          <>
+            {k === 'Learners' && (
+              <p>
+                Adult learner ·{' '}
+                {r.verified === 'Yes'
+                  ? 'Documents verified'
+                  : 'Verification pending'}{' '}
+                ·{' '}
+                {d.Licences.find((x) => x.learner === name)?.status ||
+                  'No licence application'}
+              </p>
+            )}
+            {k === 'Learners' && <Stats values={credits(data, name)} />}
+            {k === 'Progress' && (
+              <Bars
+                title="Instructor assessment · out of 5"
+                values={Object.fromEntries(
+                  fields.Progress.split(' ')
+                    .slice(3, 12)
+                    .map((f) => [label(f), x[f]]),
+                )}
+              />
+            )}
+            {k === 'Maintenance' &&
+              r.files?.Photo?.startsWith('data:image') && (
+                <img alt="Reported damage" src={r.files.Photo} />
+              )}
+            {k === 'Maintenance' && r.recovery && (
+              <article>
+                <h2>Breakdown recovery</h2>
+                {r.recovery.length
+                  ? r.recovery.map((v) => <p key={v}>{v}</p>)
+                  : 'No affected lessons'}
+              </article>
+            )}
+            {['Invoices', 'Payments'].includes(k) && (
+              <h2>
+                {d.Settings[0].name} · Demo{' '}
+                {k === 'Invoices' ? 'invoice' : 'receipt'}
+              </h2>
+            )}
+            <dl>
+              {Object.entries(x)
+                .filter(([f]) => !hidden.includes(f))
+                .map(([f, v]) => (
+                  <div key={f}>
+                    <dt>{label(f)}</dt>
+                    <dd>
+                      {f === 'status' ? <Badge value={v} /> : display(f, v)}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+            {k === 'Notifications' && (
+              <p>
+                Preview only · {d.Settings[0].channels} · {x.message}
+              </p>
+            )}
+            <footer>
+              {can(k) &&
+                !['Payments', 'Enrollments', 'Notifications'].includes(k) &&
+                !(k === 'Lessons' && !active(r)) && (
+                  <button onClick={() => edit(k, r)}>Edit</button>
+                )}
+              {k === 'Enquiries' && r.status !== 'Enrolled' && (
+                <button
+                  onClick={() =>
+                    edit('Trials', {
+                      learner: name,
+                      phone: r.phone,
+                      course: r.course,
+                    })
+                  }
+                >
+                  Schedule trial
+                </button>
+              )}
+              {['Enquiries', 'Trials'].includes(k) &&
+                !find(data.Learners, name).id && (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      edit('Enrollments', {
+                        learner: name,
+                        phone: r.phone,
+                        course: r.course,
+                        timing: r.timing || 'Morning',
+                        pickup: r.pickup || '',
+                      })
+                    }
+                  >
+                    Enroll
+                  </button>
+                )}
+              {k === 'Learners' && can('Lessons') && role !== 'Instructor' && (
+                <>
+                  <button
+                    onClick={() =>
+                      edit('Lessons', {
+                        learner: name,
+                        pickup: r.pickup,
+                        instructor: r.instructor,
+                        vehicle:
+                          course(data, r).type === 'Car'
+                            ? 'Car 1'
+                            : 'Scooter 1',
+                      })
+                    }
+                  >
+                    Book lesson
+                  </button>
+                  <button
+                    onClick={() =>
+                      action(k, { ...r, extra: (+r.extra || 0) + 1 })
+                    }
+                  >
+                    Add lesson · {money(data.Settings[0].extraPrice)}
+                  </button>
+                </>
+              )}
+              {k === 'Lessons' && active(r) && can(k) && (
+                <>
+                  <button
+                    onClick={() => edit(k, { ...r, status: 'Rescheduled' })}
+                  >
+                    Reschedule
+                  </button>
+                  <button
+                    onClick={() =>
+                      action(k, {
+                        ...r,
+                        status: 'Cancelled',
+                        school:
+                          role === 'Learner'
+                            ? 'No'
+                            : confirm(
+                                  'School initiated? OK waives the deduction.',
+                                )
+                              ? 'Yes'
+                              : 'No',
+                      })
+                    }
+                  >
+                    Cancel lesson
+                  </button>
+                  {role !== 'Learner' && (
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        action(k, {
+                          ...r,
+                          status: 'Completed',
+                          attendance: 'Present',
+                        })
+                      }
+                    >
+                      Complete lesson
+                    </button>
+                  )}
+                </>
+              )}
+              {k === 'Lessons' &&
+                r.status === 'Completed' &&
+                can('Progress') && (
+                  <button
+                    onClick={() =>
+                      edit('Progress', {
+                        learner: name,
+                        instructor: r.instructor,
+                        date: r.date,
+                      })
+                    }
+                  >
+                    Assess skills
+                  </button>
+                )}
+              {k === 'RTO' && (
+                <p>
+                  Application{' '}
+                  {d.Licences.find((y) => y.learner === name)?.reference} ·
+                  Previous attempts{' '}
+                  {
+                    d.RTO.filter((y) => y.learner === name && y.date < r.date)
+                      .length
+                  }
+                </p>
+              )}
+              {k === 'RTO' && r.status === 'Failed' && can(k) && (
+                <button
+                  onClick={() =>
+                    edit(k, {
+                      learner: name,
+                      date: r.retest || day(1),
+                      vehicle: r.vehicle,
+                      instructor: r.instructor,
+                    })
+                  }
+                >
+                  Book retest
+                </button>
+              )}
+              {k === 'Licences' && can('RTO') && (
+                <button
+                  onClick={() =>
+                    edit('RTO', {
+                      learner: name,
+                      vehicle:
+                        data.Lessons.find(
+                          (y) =>
+                            y.learner === name &&
+                            find(data.Vehicles, y.vehicle).status ===
+                              'Available',
+                        )?.vehicle || 'Car 1',
+                    })
+                  }
+                >
+                  Schedule test
+                </button>
+              )}
+              {k === 'Invoices' && can('Payments') && x.balance > 0 && (
+                <>
+                  <button
+                    onClick={() =>
+                      edit('Payments', { invoice: r.id, amount: x.balance })
+                    }
+                  >
+                    Record payment
+                  </button>
+                  <button
+                    onClick={() =>
+                      action('Notifications', {
+                        message: r.id + ' · ' + money(x.balance) + ' due',
+                        date: day(),
+                        learner: name,
+                        status: 'Unread',
+                        related: k,
+                      })
+                    }
+                  >
+                    Simulate reminder
+                  </button>
+                </>
+              )}
+              {k === 'Practice' && ['Learner', 'Owner'].includes(role) && (
+                <button onClick={() => open({ k, row: r, quiz: true })}>
+                  Start practice
+                </button>
+              )}
+              {k === 'Notifications' && (
+                <>
+                  <button onClick={() => action(k, { ...r, status: 'Read' })}>
+                    Mark read
+                  </button>
+                  {permit(r.related) && (
+                    <button
+                      onClick={() => {
+                        const record = d[r.related]?.find(
+                          (y) => y.id === r.record,
+                        );
+                        record ? show(r.related, record) : go(r.related);
+                      }}
+                    >
+                      Open {r.related}
+                    </button>
+                  )}
+                </>
+              )}
+              <button onClick={() => print()}>Print</button>
+            </footer>
+          </>
+        ) : tab === 'History' ? (
+          (r.history || ['Created · ' + (r.date || r.id)]).map((v, i) => (
+            <p key={i}>{v}</p>
+          ))
+        ) : tab === 'Documents' ? (
+          Object.entries(r.files || {}).map(([f, v]) => (
+            <article key={f}>
+              {f}
+              {v.startsWith('data:image') ? (
+                <img src={v} />
+              ) : v.startsWith('data:application/pdf') ? (
+                <iframe title={f} src={v} />
+              ) : (
+                <p>{v}</p>
+              )}
+            </article>
+          ))
+        ) : rows?.length ? (
+          rows.map((y) => (
+            <button className="entry" key={y.id} onClick={() => show(tab, y)}>
+              {y.id} · {y.date} ·{' '}
+              {y.name || y.feedback || y.amount || y.vehicle} · {y.status}
+            </button>
+          ))
+        ) : (
+          <p>No records yet</p>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <aside className={mobile ? 'visible' : ''}>
+        <h2>
+          <Icon icon={car} width={26} />
+          FirstGear 360
+        </h2>
+        {link('Dashboard')}
+        {Object.entries(groups).map(
+          ([g, links]) =>
+            links.some(permit) && (
+              <details key={g} open>
+                <summary>{g}</summary>
+                {links.filter(permit).map(link)}
+              </details>
+            ),
+        )}
+      </aside>
+      <div className="workspace">
+        <header>
+          <button
+            className="hamburger"
+            aria-label="Menu"
+            onClick={() => toggle(!mobile)}
+          >
+            <Icon icon={menu} />
+          </button>
+          <div className="search">
+            <Icon icon={search} />
+            <input
+              placeholder="Search records…"
+              aria-label="Global search"
+              value={query}
+              onChange={(e) => q(e.target.value)}
+            />
+            {query && (
+              <article>
+                {Object.keys(fields)
+                  .filter(permit)
+                  .flatMap((k) =>
+                    d[k]
+                      .filter((x) =>
+                        [x.name, x.id, x.learner, x.vehicle, x.message]
+                          .join(' ')
+                          .toLowerCase()
+                          .includes(query.toLowerCase()),
+                      )
+                      .slice(0, 3)
+                      .map((x) => (
+                        <button
+                          key={x.id + k}
+                          onClick={() => {
+                            q('');
+                            show(k, x);
+                          }}
+                        >
+                          {k} · {x.name || x.learner || x.id}
+                        </button>
+                      )),
+                  )}
+                <button onClick={() => q('')}>Close search</button>
+              </article>
+            )}
+          </div>
+          <button
+            aria-label="Notifications"
+            onClick={() => go('Notifications')}
+          >
+            <Icon icon={bell} />
+            {d.Notifications.filter((x) => x.status === 'Unread').length}
+          </button>
+          <select
+            aria-label="Demo role"
+            value={role}
+            onChange={(e) => {
+              sessionStorage.demoRole = e.target.value;
+              switchRole(e.target.value);
+              go('Dashboard');
+            }}
+          >
+            {Object.keys(roles).map((v) => (
+              <option key={v} value={v}>
+                Demo · {v}
+              </option>
+            ))}
+          </select>
+          <button
+            className="selected"
+            aria-label="Profile"
+            onClick={() => open({ profile: true })}
+          >
+            {(auth.user?.name || role).slice(0, 2).toUpperCase()}
+          </button>
+        </header>
+        <main key={role + module}>
+          <small>
+            {data.Settings[0].name} / Pune / {role}
+          </small>
+          <div className="row">
+            <h1>{titles[module] || module}</h1>
+            {module === 'Dashboard' &&
+            can('Lessons') &&
+            role !== 'Instructor' ? (
+              <button
+                className="primary"
+                onClick={() => edit('Lessons', { pickup: 'Baner' })}
+              >
+                + Book lesson
+              </button>
+            ) : (
+              can(module) &&
+              !(role === 'Instructor' && module === 'Lessons') &&
+              !['Notifications', 'Settings'].includes(module) && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    edit(module, {
+                      ...(module === 'Invoices'
+                        ? { gst: data.Settings[0].gst }
+                        : {}),
+                      ...(role === 'Instructor' ? { instructor: teacher } : {}),
+                    })
+                  }
+                >
+                  + New{' '}
+                  {module === 'Lessons'
+                    ? 'booking'
+                    : {
+                        RTO: 'RTO test',
+                        Maintenance: 'repair',
+                        Progress: 'assessment',
+                        Practice: 'test',
+                        Feedback: 'review',
+                      }[module] ||
+                      module.replace(/ies$/, 'y').replace(/s$/, '')}
+                </button>
+              )
+            )}
+          </div>
+          {(!Object.hasOwn(fields, module) && module !== 'Reports') ||
+          !permit(module) ? (
+            <p>Access denied for this role</p>
+          ) : (
+            <>
+              {['Reports', 'Dashboard'].includes(module) && (
+                <Insights
+                  {...{ d, role, show, go }}
+                  reports={module === 'Reports'}
+                />
+              )}
+              {module === 'Reports' && (
+                <select
+                  value={listKey}
+                  aria-label="Report"
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  {reportKeys.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              )}
+              {module === 'Maintenance' && (
+                <>
+                  <Stats
+                    values={{
+                      Breakdowns: d.Vehicles.filter(
+                        (x) => x.status === 'Breakdown',
+                      ).length,
+                      Repairs: d.Maintenance.filter(active).length,
+                      'Service due soon': d.Vehicles.filter(
+                        (x) => x.service <= day(7),
+                      ).length,
+                      Costs: money(sum(d.Maintenance, (x) => x.cost)),
+                    }}
+                  />
+                  <button
+                    onClick={() =>
+                      edit('Maintenance', {
+                        vehicle: 'Car 7',
+                        time: '06:15',
+                        issue: 'Engine fault',
+                        reporter: teacher,
+                        mechanic: 'Raj',
+                        cost: 0,
+                        status: 'Breakdown',
+                      })
+                    }
+                  >
+                    Simulate Car 7 breakdown · 06:15
+                  </button>
+                </>
+              )}
+              {module === 'Progress' && (
+                <div className="pair">
+                  {d.Progress.slice(0, 4).map((x) => (
+                    <article key={x.id}>
+                      <h2>
+                        {x.learner} · {x.date}
+                      </h2>
+                      <p>{x.feedback}</p>
+                      <strong>Next · {x.focus}</strong>
+                      <p>{x.readiness} · Instructor review only</p>
+                      <button onClick={() => show('Progress', x)}>
+                        View skills
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+              {module === 'Feedback' && (
+                <p>
+                  Average rating ·{' '}
+                  {d.Feedback.length
+                    ? (
+                        sum(d.Feedback, (x) => x.rating) / d.Feedback.length
+                      ).toFixed(1)
+                    : '—'}{' '}
+                  / 5
+                </p>
+              )}
+              {module === 'Expenses' && (
+                <Bars
+                  title="Expenses by category"
+                  currency
+                  values={Object.fromEntries(
+                    d.Expenses.map((x) => [
+                      x.category,
+                      sum(
+                        d.Expenses.filter((y) => y.category === x.category),
+                        (y) => y.amount,
+                      ),
+                    ]),
+                  )}
+                />
+              )}
+              {module === 'Notifications' && (
+                <button
+                  onClick={() =>
+                    commit({
+                      ...data,
+                      Notifications: withAlerts.Notifications.map((x) =>
+                        d.Notifications.includes(x)
+                          ? { ...x, status: 'Read' }
+                          : x,
+                      ),
+                    })
+                  }
+                >
+                  Mark all as read
+                </button>
+              )}
+              {['Learner', 'Parent'].includes(role) &&
+                ['Lessons', 'Progress'].includes(module) && (
+                  <Stats values={credits(data, learner)} />
+                )}
+              {listKey !== 'Dashboard' && (
+                <Records
+                  key={listKey}
+                  k={listKey}
+                  {...{ d, role, show, edit, can }}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+      {modal && (
+        <Modal
+          key={modal.k + String(modal.edit) + modal.row?.id}
+          title={
+            modal.profile
+              ? 'Profile'
+              : (titles[modal.k] || modal.k) + ' · ' + (modal.row.id || 'New')
+          }
+          close={() => open(null)}
+        >
+          {modal.profile ? (
+            <>
+              <p>
+                {auth.user?.name || 'Demo'} · {role}
+              </p>
+              {!auth.user && (
+                <button onClick={auth.loginWithGoogle}>
+                  Continue with Google
+                </button>
+              )}
+              <button
+                onClick={async () => {
+                  try {
+                    if (auth.user) await auth.logout();
+                  } finally {
+                    sessionStorage.removeItem('demoRole');
+                    go('login');
+                  }
+                }}
+              >
+                Log out
+              </button>
+            </>
+          ) : modal.edit ? (
+            <Editor
+              d={data}
+              visible={d}
+              k={modal.k}
+              row={modal.row}
+              {...{ submit, role }}
+            />
+          ) : modal.quiz ? (
+            <Quiz test={modal.row} d={data} submit={submit} />
+          ) : (
+            detail(modal.k, modal.row, modal.tab)
+          )}
+        </Modal>
+      )}
+      {toast && <output>{toast}</output>}
+    </>
+  );
+}

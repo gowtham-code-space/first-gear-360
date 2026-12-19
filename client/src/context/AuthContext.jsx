@@ -1,4 +1,10 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { authApi } from '../api/auth.api.js';
 import { registerAuthHandlers, setAccessToken } from '../api/axios.js';
 import { GOOGLE_OAUTH_URL } from '../api/config.js';
@@ -10,21 +16,26 @@ export function AuthProvider({ children }) {
   const [status, setStatus] = useState('loading');
 
   const clearSession = useCallback(() => {
+    sessionStorage.removeItem('googleSession');
     setAccessToken(null);
     setUser(null);
     setStatus('unauthenticated');
   }, []);
 
-  const applySession = useCallback((payload) => {
-    if (payload?.accessToken && payload?.user) {
-      setAccessToken(payload.accessToken);
-      setUser(payload.user);
-      setStatus('authenticated');
-      return true;
-    }
-    clearSession();
-    return false;
-  }, [clearSession]);
+  const applySession = useCallback(
+    (payload) => {
+      if (payload?.accessToken && payload?.user) {
+        setAccessToken(payload.accessToken);
+        sessionStorage.googleSession = '1';
+        setUser(payload.user);
+        setStatus('authenticated');
+        return true;
+      }
+      clearSession();
+      return false;
+    },
+    [clearSession],
+  );
 
   const refreshAuth = useCallback(async () => {
     try {
@@ -40,6 +51,7 @@ export function AuthProvider({ children }) {
     registerAuthHandlers({
       onTokenRefreshed: (payload) => {
         if (payload?.user) {
+          sessionStorage.googleSession = '1';
           setUser(payload.user);
           setStatus('authenticated');
         }
@@ -49,22 +61,10 @@ export function AuthProvider({ children }) {
       },
     });
 
-    let active = true;
-    authApi
-      .refreshSession()
-      .then((payload) => {
-        if (!active) return;
-        applySession(payload);
-      })
-      .catch(() => {
-        if (!active) return;
-        clearSession();
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [applySession, clearSession]);
+    if (sessionStorage.googleSession && location.pathname !== '/auth/callback')
+      refreshAuth();
+    else clearSession();
+  }, [refreshAuth, clearSession]);
 
   const loginWithGoogle = useCallback(() => {
     window.location.assign(GOOGLE_OAUTH_URL);
@@ -84,7 +84,7 @@ export function AuthProvider({ children }) {
       if (allowedRoles.length === 0) return true;
       return allowedRoles.includes(user.role);
     },
-    [user]
+    [user],
   );
 
   const value = useMemo(
@@ -98,7 +98,7 @@ export function AuthProvider({ children }) {
       refreshAuth,
       hasRole,
     }),
-    [user, status, loginWithGoogle, logout, refreshAuth, hasRole]
+    [user, status, loginWithGoogle, logout, refreshAuth, hasRole],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,0 +1,477 @@
+import { useState, useEffect, useRef } from 'react';
+import { fields, docs, list, find, day, statuses, roles, money } from './model';
+import {
+  course,
+  credits,
+  conflict,
+  clock,
+  minutes,
+  bill,
+  validity,
+} from './operations';
+export const label = (f) =>
+  ({
+    birth: 'Date of birth',
+    woman: 'Woman instructor required',
+    hours: 'Late cancellation window (hours)',
+    verified: 'Documents verified',
+    gst: 'GST % (optional)',
+    extraPrice: 'Extra lesson price',
+    government: 'Government fees',
+    initial: 'Initial payment',
+    school: 'School cancellation',
+    methods: 'Methods separated by |',
+    time: 'Start time',
+  })[f] || f.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase());
+export function Modal({ title, close, children }) {
+  const ref = useRef();
+  useEffect(() => {
+    const el = ref.current;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={close}>
+      <div className="row">
+        <h2>{title}</h2>
+        <button aria-label="Close" onClick={close}>
+          ×
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+const steps = [
+  'learner phone birth email address emergency',
+  'course',
+  'instructor timing pickup date',
+  'verified',
+  'plan initial method',
+  'signature',
+];
+const skills =
+  'steering clutch braking gears observation traffic reversing hill confidence rating'.split(
+    ' ',
+  );
+export function Editor({ d, visible, k, row, submit, role }) {
+  const wizard = k === 'Enrollments',
+    lesson = k === 'Lessons',
+    s = d.Settings[0],
+    booking = lesson || k === 'Trials';
+  const [step, setStep] = useState(0),
+    [error, err] = useState('');
+  const options = {
+    status: statuses[k] || 'Active|Inactive',
+    verified: 'No|Yes',
+    school: 'No|Yes',
+    woman: 'No|Yes',
+    source: 'Phone call|WhatsApp|Walk-in|Online enquiry',
+    gender: 'Woman|Man',
+    qualification: 'Both|Car|Scooter',
+    shift: 'Morning|Evening',
+    type: 'Car|Scooter',
+    method: s.methods,
+    plan: 'Installments|Full payment',
+    kind: 'Practical|Theory|Simulator',
+    attendance: 'Pending|Present|Absent',
+    severity: 'High|Medium|Low',
+    role: Object.keys(roles),
+    category:
+      k === 'Expenses'
+        ? 'Fuel|Vehicle service|Vehicle repair|Insurance|Instructor wages|Office expenses|Other expenses'
+        : null,
+    readiness: 'Developing|Needs practice|Ready for review',
+    test: d.Practice.map((x) => x.name),
+    invoice: d.Invoices.filter(
+      (x) =>
+        bill(d, x).balance > 0 && !['Cancelled', 'Draft'].includes(x.status),
+    ).map((x) => x.id),
+    learner:
+      wizard || k === 'Trials' ? null : visible.Learners.map((x) => x.name),
+    vehicle: d.Vehicles.map((x) => x.name),
+    course: d.Courses.filter((x) => x.status === 'Active').map((x) => x.name),
+    instructor: d.Instructors.map((x) => x.name),
+  };
+  const keys = wizard
+    ? steps.join(' ').split(' ')
+    : fields[k]
+        .split(' ')
+        .concat(lesson && role !== 'Learner' ? ['school'] : []);
+  const optional =
+    'notes remarks leave retest gst issued files extra bonus government'
+      .split(' ')
+      .concat(k === 'Trials' ? ['feedback'] : [])
+      .concat(k === 'Expenses' ? ['vehicle'] : []);
+  const choices = (f) =>
+    typeof options[f] === 'string' ? options[f].split('|') : options[f];
+  function type(f) {
+    return 'birth date service insurance leave issued retest due'
+      .split(' ')
+      .includes(f)
+      ? 'date'
+      : ['opens', 'closes', 'time'].includes(f)
+        ? 'time'
+        : ['email', 'month'].includes(f)
+          ? f
+          : skills.includes(f) ||
+              'price lessons minutes passing initial quantity amount cost rate odometer experience government gst extra bonus hours extraPrice'
+                .split(' ')
+                .includes(f)
+            ? 'number'
+            : 'text';
+  }
+  const [r, set] = useState(() => ({
+    ...Object.fromEntries(
+      keys.map((f) => [
+        f,
+        optional.includes(f)
+          ? ''
+          : (choices(f)?.[0] ??
+            {
+              date: day(),
+              month: day().slice(0, 7),
+              time: '07:00',
+              quantity: 1,
+              due: day(14),
+              initial: 0,
+            }[f] ??
+            ''),
+      ]),
+    ),
+    ...row,
+  }));
+  const update = (f, v) => {
+    const next = { ...r, [f]: v };
+    if (f === 'course' && wizard && r.plan === 'Full payment')
+      next.initial = bill(d, {
+        price: find(d.Courses, v).price,
+        quantity: 1,
+        gst: s.gst,
+      }).total;
+    if (f === 'learner' && booking) {
+      const l = find(d.Learners, v);
+      if (l.name)
+        Object.assign(next, {
+          instructor: l.instructor,
+          pickup: l.pickup,
+          vehicle: d.Vehicles.find((x) => x.type === course(d, l).type)?.name,
+        });
+    }
+    if (f === 'learner' && k === 'RTO')
+      next.vehicle =
+        d.Lessons.find(
+          (x) =>
+            x.learner === v &&
+            find(d.Vehicles, x.vehicle).status === 'Available',
+        )?.vehicle || r.vehicle;
+    if (f === 'plan' && v === 'Full payment')
+      next.initial = bill(d, {
+        price: course(d, r).price,
+        quantity: 1,
+        gst: s.gst,
+      }).total;
+    set(next);
+    err('');
+  };
+  const slots = booking
+    ? list(
+        Math.max(0, Math.floor((minutes(s.closes) - minutes(s.opens)) / 15)),
+        (i) => clock(minutes(s.opens) + 15 * i),
+      )
+    : [];
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (wizard && step < 5) {
+          setStep(step + 1);
+          return;
+        }
+        try {
+          submit(k, r);
+        } catch (e) {
+          err(e.message);
+        }
+      }}
+    >
+      {wizard && (
+        <h3>
+          {step + 1} / 6 ·{' '}
+          {
+            [
+              'Learner information',
+              'Select course',
+              'Preferences',
+              'Document verification',
+              'Payment plan',
+              'Confirm enrollment',
+            ][step]
+          }
+        </h3>
+      )}
+      <div className="form">
+        {(wizard ? steps[step].split(' ') : keys).map((f) => {
+          if (role === 'Learner' && lesson && f === 'attendance') return null;
+          const props = {
+            value: r[f] ?? '',
+            required: !optional.includes(f),
+            disabled: !!(
+              (f === 'initial' && r.plan === 'Full payment') ||
+              (row.id && ['name', 'learner'].includes(f)) ||
+              (role === 'Learner' && f === 'learner') ||
+              (role === 'Instructor' && f === 'instructor')
+            ),
+            onChange: (e) => update(f, e.target.value),
+          };
+          let opts = choices(f);
+          if (f === 'status' && lesson && !row.id)
+            opts = ['Scheduled', 'Confirmed'];
+          if (f === 'status' && lesson)
+            opts = opts.filter(
+              (x) => !['Late Cancelled', 'Needs rescheduling'].includes(x),
+            );
+          if (f === 'status' && lesson && role === 'Learner')
+            opts = row.id
+              ? [row.status, 'Rescheduled', 'Cancelled']
+              : ['Scheduled'];
+          if (f === 'status' && lesson && role === 'Instructor')
+            opts = ['Confirmed', 'In Progress', 'Completed', 'No Show'];
+          return (
+            <label key={f}>
+              {label(f)}
+              {opts ? (
+                <select {...props}>
+                  {optional.includes(f) && <option value="">None</option>}
+                  {[
+                    ...new Set([
+                      ...opts,
+                      ...(props.value ? [props.value] : []),
+                    ]),
+                  ].map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                      {f === 'invoice'
+                        ? ' · ' + d.Invoices.find((x) => x.id === v)?.learner
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  {...props}
+                  type={type(f)}
+                  pattern={
+                    ['phone', 'emergency'].includes(f) ? '[0-9]{10}' : undefined
+                  }
+                  min={
+                    type(f) === 'date'
+                      ? undefined
+                      : skills.includes(f) ||
+                          ['quantity', 'minutes', 'lessons'].includes(f)
+                        ? 1
+                        : 0
+                  }
+                  max={
+                    skills.includes(f) ? 5 : f === 'passing' ? 100 : undefined
+                  }
+                  step={
+                    [
+                      'amount',
+                      'price',
+                      'gst',
+                      'initial',
+                      'government',
+                      'rate',
+                    ].includes(f)
+                      ? '0.01'
+                      : undefined
+                  }
+                />
+              )}
+            </label>
+          );
+        })}
+      </div>
+      {((wizard && step === 3) || k === 'Learners' || k === 'Maintenance') && (
+        <>
+          <h3>Fictional files only · stored on this device</h3>
+          {(k === 'Maintenance' ? ['Photo'] : docs).map((f) => (
+            <label key={f}>
+              {f} {r.files?.[f] ? '✓' : ''}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,application/pdf"
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  if (!file) return;
+                  if (
+                    file.size > 300000 ||
+                    !['image/png', 'image/jpeg', 'application/pdf'].includes(
+                      file.type,
+                    )
+                  )
+                    return err('Choose a PNG, JPEG or PDF below 300 KB');
+                  const reader = new FileReader();
+                  reader.onload = () =>
+                    set((prev) => ({
+                      ...prev,
+                      files: { ...prev.files, [f]: reader.result },
+                    }));
+                  reader.readAsDataURL(file);
+                }}
+              />
+            </label>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              update(
+                'files',
+                Object.fromEntries(
+                  (k === 'Maintenance' ? ['Photo'] : docs).map((f) => [
+                    f,
+                    'Sample ' + f,
+                  ]),
+                ),
+              )
+            }
+          >
+            Use sample files
+          </button>
+        </>
+      )}
+      {wizard && step >= 4 && (
+        <p>
+          {r.learner} · {r.course} · {money(course(d, r).price)} · {r.pickup} ·{' '}
+          {r.verified === 'Yes' ? 'Verified' : 'Documents pending'} · Initial{' '}
+          {money(r.initial)}
+        </p>
+      )}
+      {booking && (
+        <>
+          <p>
+            {course(d, r).name} · Ends{' '}
+            {clock(minutes(r.time) + Number(course(d, r).minutes))}{' '}
+            {lesson && ' · ' + credits(d, r.learner).available + ' unreserved'}
+          </p>
+          <details open>
+            <summary>Time slots · unavailable times disabled</summary>
+            <div className="slots">
+              {slots.map((time) => {
+                const reason = conflict(d, { ...r, time }, !lesson);
+                return (
+                  <button
+                    key={time}
+                    type="button"
+                    title={reason}
+                    disabled={!!reason}
+                    className={r.time === time ? 'selected' : ''}
+                    onClick={() => update('time', time)}
+                  >
+                    {time}
+                  </button>
+                );
+              })}
+            </div>
+          </details>
+          {conflict(d, r, !lesson) && <p>{conflict(d, r, !lesson)}</p>}
+        </>
+      )}
+      {k === 'Licences' && r.issued && (
+        <p>
+          Eligible {validity(r).eligible} · Expires {validity(r).expiry}
+        </p>
+      )}
+      {k === 'Invoices' && (
+        <p>Total {money(bill(d, r).total)} · Blank GST applies no demo tax</p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <footer>
+        {wizard && step > 0 && (
+          <button type="button" onClick={() => setStep(step - 1)}>
+            Back
+          </button>
+        )}
+        <button className="primary">
+          {wizard && step < 5
+            ? 'Continue'
+            : lesson
+              ? 'Confirm booking'
+              : 'Save'}
+        </button>
+      </footer>
+    </form>
+  );
+}
+export function Quiz({ test, d, submit }) {
+  const qs = d.Questions.filter((x) => x.test === test.name),
+    [index, go] = useState(0),
+    [answers, set] = useState({}),
+    [seconds, tick] = useState(test.minutes * 60);
+  useEffect(() => {
+    if (seconds > 0) {
+      const id = setTimeout(() => tick(seconds - 1), 1000);
+      return () => clearTimeout(id);
+    }
+  }, [seconds]);
+  const q = qs[index];
+  if (!q) return <p>Add questions to this practice test first.</p>;
+  return (
+    <>
+      <p>
+        Practice only · {seconds}s left · {index + 1} / {qs.length}
+      </p>
+      <h2>{q.question}</h2>
+      {[q.correct, q.alternative, q.distractor].sort().map((a) => (
+        <button
+          key={a}
+          disabled={!seconds}
+          className={answers[index] === a ? 'selected' : ''}
+          onClick={() => set({ ...answers, [index]: a })}
+        >
+          {a}
+        </button>
+      ))}
+      <footer>
+        <button disabled={!index} onClick={() => go(index - 1)}>
+          Previous
+        </button>
+        {index < qs.length - 1 && seconds ? (
+          <button onClick={() => go(index + 1)}>Next</button>
+        ) : (
+          <button
+            className="primary"
+            onClick={() => {
+              const score = Math.round(
+                (100 * qs.filter((x, i) => answers[i] === x.correct).length) /
+                  qs.length,
+              );
+              submit('Attempts', {
+                learner: 'Anaya Patil',
+                test: test.name,
+                score,
+                date: day(),
+                status: score >= test.passing ? 'Passed' : 'Failed',
+                review: qs
+                  .map(
+                    (x, i) =>
+                      x.question +
+                      ' · ' +
+                      (answers[i] || 'Skipped') +
+                      ' → ' +
+                      x.correct +
+                      ' · ' +
+                      x.explanation,
+                  )
+                  .join('\n'),
+              });
+            }}
+          >
+            Submit practice
+          </button>
+        )}
+      </footer>
+    </>
+  );
+}

@@ -1,0 +1,325 @@
+import { useState } from 'react';
+import { money, day, list, sum, active, find } from './model';
+import { bill, course, hours, validity, credits } from './operations';
+export function Bars({ title, values, currency = false }) {
+  const max = Math.max(1, ...Object.values(values));
+  return (
+    <article>
+      <h2>{title}</h2>
+      {Object.entries(values).map(([k, n]) => (
+        <div className="bar" key={k}>
+          <div className="row">
+            {k}
+            <strong>{currency ? money(n) : n}</strong>
+          </div>
+          <div className="track">
+            <div style={{ width: (n / max) * 100 + '%' }} />
+          </div>
+        </div>
+      ))}
+    </article>
+  );
+}
+export function period(value, custom) {
+  const t = day();
+  return value === 'Custom'
+    ? custom
+    : value === 'All dates'
+      ? ['', '9999']
+      : [
+          value === 'Today'
+            ? t
+            : value === 'This week'
+              ? day(-((new Date(t).getUTCDay() + 6) % 7))
+              : t.slice(0, 8) + '01',
+          t,
+        ];
+}
+export function Range({ value, set, custom, change }) {
+  return (
+    <>
+      <select
+        aria-label="Date range"
+        value={value}
+        onChange={(e) => set(e.target.value)}
+      >
+        {['Today', 'This week', 'This month', 'All dates', 'Custom'].map(
+          (x) => (
+            <option key={x}>{x}</option>
+          ),
+        )}
+      </select>
+      {value === 'Custom' &&
+        custom.map((x, i) => (
+          <input
+            aria-label={i ? 'To' : 'From'}
+            key={i}
+            type="date"
+            value={x}
+            onChange={(e) =>
+              change(custom.map((v, j) => (i === j ? e.target.value : v)))
+            }
+          />
+        ))}
+    </>
+  );
+}
+export function Monthly({ rows, title }) {
+  const values = {};
+  for (const x of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
+    const month = x.date.slice(0, 7);
+    values[month] = (values[month] || 0) + Number(x.amount);
+  }
+  return <Bars title={title} values={values} currency />;
+}
+export function Stats({ values }) {
+  return (
+    <div className="stats">
+      {Object.entries(values).map(([k, v]) => (
+        <div key={k}>
+          <small>{k}</small>
+          <b>{v}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+export function Insights({ d, role, show, go, reports }) {
+  const [range, set] = useState('This month'),
+    [custom, change] = useState([day(-7), day()]);
+  const [from, to] = period(range, custom),
+    filter = (a) => a.filter((x) => x.date >= from && x.date <= to);
+  const lessons = filter(d.Lessons),
+    payments = filter(d.Payments),
+    leads = filter(d.Enquiries),
+    tests = filter(d.RTO).filter(
+      (x) =>
+        x.status !== 'Scheduled' &&
+        !d.RTO.some((y) => y.learner === x.learner && y.date < x.date),
+    ),
+    invoices = filter(d.Invoices).filter(
+      (x) => !['Draft', 'Cancelled'].includes(x.status),
+    ),
+    balance = (x) => bill(d, x).balance,
+    expenses = filter(d.Expenses);
+  const by = (a, f) => Object.fromEntries(a.map((x) => [x.name, f(x.name)])),
+    pct = (a, status) =>
+      a.length
+        ? Math.round(
+            (a.filter((x) => x.status === status).length / a.length) * 100,
+          ) + '%'
+        : '—';
+  const today = d.Lessons.filter((x) => x.date === day() && active(x)).sort(
+    (a, b) => a.time.localeCompare(b.time),
+  );
+  const queue = (title, k, rows) => (
+    <article>
+      <div className="row">
+        <h2>{title}</h2>
+        <button onClick={() => go(k)}>View all →</button>
+      </div>
+      {!rows.length && <p>Nothing scheduled</p>}
+      {rows.slice(0, 5).map((x) => (
+        <button className="entry" key={x.id} onClick={() => show(k, x)}>
+          <strong>{x.time || x.date || x.service}</strong>
+          <span>{x.learner || x.name}</span>
+          <small>{x.vehicle || x.course || x.status}</small>
+        </button>
+      ))}
+    </article>
+  );
+  if (!['Owner', 'Accountant'].includes(role))
+    return (
+      <>
+        {['Parent', 'Learner'].includes(role) ? (
+          <Stats values={credits(d, 'Anaya Patil')} />
+        ) : role === 'Instructor' ? (
+          <Stats
+            values={{
+              'Teaching hours': hours(d, 'Meera Joshi'),
+              Today: today.length,
+            }}
+          />
+        ) : null}
+        <div className="pair">
+          {role === 'Mechanic' ? (
+            <>
+              {queue('Workshop', 'Maintenance', d.Maintenance)}
+              {queue('Next services', 'Vehicles', d.Vehicles)}
+            </>
+          ) : (
+            <>
+              {queue('Today’s lessons', 'Lessons', today)}
+              {role === 'Receptionist'
+                ? queue('Recent leads', 'Enquiries', d.Enquiries)
+                : queue('Assessments', 'Progress', d.Progress)}
+            </>
+          )}
+        </div>
+      </>
+    );
+  const trend = list(8, (i) => {
+      const date = day(-7 + i, to || day());
+      return [
+        date.slice(5),
+        sum(
+          payments.filter((x) => x.date === date),
+          (x) => x.amount,
+        ),
+      ];
+    }),
+    max = Math.max(1, ...trend.map((x) => x[1]));
+  return (
+    <>
+      <div className="tools">
+        <Range {...{ value: range, set, custom, change }} />
+        <small>
+          From {from || 'first record'} to {to === '9999' ? 'latest' : to}
+        </small>
+      </div>
+      <Stats
+        values={{
+          'Active learners': d.Learners.filter((x) => x.status === 'Active')
+            .length,
+          'New enquiries': leads.length,
+          'Lessons today': today.length,
+          'Completed lessons': lessons.filter((x) => x.status === 'Completed')
+            .length,
+          'Available vehicles': d.Vehicles.filter(
+            (x) => x.status === 'Available',
+          ).length,
+          'Available instructors': d.Instructors.filter(
+            (x) => x.status === 'Available' && x.leave !== day(),
+          ).length,
+          Revenue: money(sum(payments, (x) => x.amount)),
+          Outstanding: money(sum(invoices, balance)),
+        }}
+      />
+      <div className="pair">
+        <article>
+          <h2>Collections · last 8 days of range</h2>
+          <div className="trend">
+            {trend.map(([date, n]) => (
+              <div key={date} title={money(n)}>
+                <div style={{ height: Math.max(1, (n / max) * 145) }} />
+                <small>
+                  {date.slice(3)}/{date.slice(0, 2)}
+                </small>
+              </div>
+            ))}
+          </div>
+        </article>
+        <Bars
+          title="Revenue by course"
+          currency
+          values={by(d.Courses, (n) =>
+            sum(
+              payments.filter(
+                (p) =>
+                  find(
+                    d.Learners,
+                    d.Invoices.find((x) => x.id === p.invoice)?.learner,
+                  ).course === n,
+              ),
+              (x) => x.amount,
+            ),
+          )}
+        />
+        {role === 'Owner' && !reports && (
+          <>
+            {queue('Today’s schedule', 'Lessons', today)}
+            {queue(
+              'Recent enrollments',
+              'Enrollments',
+              filter(d.Enrollments).sort((a, b) =>
+                b.date.localeCompare(a.date),
+              ),
+            )}
+            {queue(
+              'Upcoming RTO tests',
+              'RTO',
+              d.RTO.filter((x) => x.status === 'Scheduled'),
+            )}
+            {queue('Pending payments', 'Invoices', invoices.filter(balance))}
+            {queue(
+              'Licence expiry · 30 days',
+              'Licences',
+              d.Licences.filter((x) => validity(x).expiry <= day(30)),
+            )}
+            {queue(
+              'Upcoming service',
+              'Vehicles',
+              [...d.Vehicles].sort((a, b) =>
+                a.service.localeCompare(b.service),
+              ),
+            )}
+            {queue(
+              'Fleet alerts',
+              'Vehicles',
+              d.Vehicles.filter((x) => x.status === 'Breakdown'),
+            )}
+            {queue(
+              'Instructor absences',
+              'Instructors',
+              d.Instructors.filter(
+                (x) => x.status === 'Absent' || x.leave === day(),
+              ),
+            )}
+          </>
+        )}
+      </div>
+      <Stats
+        values={{
+          Conversion: pct(leads, 'Enrolled'),
+          'First attempt pass': pct(tests, 'Passed'),
+          'Licence completions': d.Licences.filter(
+            (x) => x.status === 'Licence Completed',
+          ).length,
+          Expenses: money(sum(expenses, (x) => x.amount)),
+        }}
+      />
+      <div className="pair">
+        <Monthly title="Monthly revenue · all records" rows={d.Payments} />
+        <Monthly title="Monthly expenses · all records" rows={d.Expenses} />
+        <Bars
+          title="Enrollments"
+          values={by(
+            d.Courses,
+            (n) => filter(d.Enrollments).filter((x) => x.course === n).length,
+          )}
+        />
+        <Bars
+          title="Teaching hours"
+          values={by(d.Instructors, (n) =>
+            hours({ ...d, Lessons: lessons }, n),
+          )}
+        />
+        <Bars
+          title="Vehicle usage · lessons"
+          values={by(
+            d.Vehicles,
+            (n) =>
+              lessons.filter((x) => x.vehicle === n && x.status === 'Completed')
+                .length,
+          )}
+        />
+        <Bars
+          title="Running costs"
+          currency
+          values={by(
+            d.Vehicles,
+            (n) =>
+              sum(
+                expenses.filter((x) => x.vehicle === n),
+                (x) => x.amount,
+              ) +
+              sum(
+                filter(d.Maintenance).filter((x) => x.vehicle === n),
+                (x) => x.cost,
+              ),
+          )}
+        />
+      </div>
+    </>
+  );
+}
