@@ -17,6 +17,7 @@ import {
 } from './admissions.validation.js';
 import {
   coursesResource,
+  courseStaffPermissions,
   courseComponentsResource,
   settingsResource,
   operatingHoursResource,
@@ -40,7 +41,7 @@ export function registerAdmissions({ catalog, browse, command }) {
   catalog('/courses', school, coursesResource, {
     create: coursesCreateBody,
     edit: coursesEditBody,
-    read: [school, admissions, calendar, learning, 'learning.read_own'],
+    read: [...courseStaffPermissions, 'learning.read_own'],
   });
   catalog('/course-components', school, courseComponentsResource, {
     create: courseComponentsCreateBody,

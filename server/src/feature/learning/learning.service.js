@@ -2,7 +2,10 @@ import { prisma } from '../../config/prisma.js';
 import { insert, one, requireRow, sql, update } from '../../db/repository.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { audit, lockSchool } from '../../shared/school/school.model.js';
-import { findAttemptUsingQuestion, findCompletedLessonWithInstructor, listAttemptQuestions, listAttemptReview } from './learning.model.js';
+import {
+  findAttemptUsingQuestion, findCompletedLessonWithInstructor, findLearnerPracticeTest,
+  listAttemptQuestions, listAttemptReview,
+} from './learning.model.js';
 
 export async function lessonAssessment(db, actor, body, lessonId) {
   const lesson = await requireRow(db, 'lessons', lessonId, true);
@@ -77,11 +80,10 @@ export async function testQuestionAdd(db, actor, body, testId) {
 
 export async function practiceStart(db, actor, _body, testId) {
   await lockSchool(db);
-  const test = await requireRow(db, 'practice_tests', testId, true);
   const profile = await one(db, sql`SELECT id FROM learners WHERE user_id = ${actor.userId} AND status = 'active'`);
   if (!profile) throw ApiError.forbidden('An active learner profile is required');
-  const question = await one(db, sql`SELECT id FROM practice_test_questions WHERE practice_test_id = ${testId} LIMIT 1`);
-  if (!test.is_active || !question) throw ApiError.conflict('Practice test is unavailable');
+  const test = await findLearnerPracticeTest(db, actor, testId);
+  if (!test) throw ApiError.notFound('Practice test is unavailable for this learner');
   const previous = await one(db, sql`SELECT id, started_at FROM practice_attempts WHERE learner_id = ${profile.id} AND practice_test_id = ${testId} AND status = 'in_progress' LIMIT 1 FOR UPDATE`);
   if (previous) {
     if (!test.duration_minutes || Date.now() - previous.started_at.getTime() <= test.duration_minutes * 60000) {
@@ -162,7 +164,7 @@ export async function feedbackCreate(db, actor, body, enrollmentId) {
   const profile = await requireRow(db, 'learners', enrollment.learner_id);
   if (profile.user_id !== actor.userId || profile.status !== 'active') throw ApiError.notFound('Enrolment not found');
   if (!['active', 'completed'].includes(enrollment.status)) throw ApiError.conflict('Enrolment is unavailable for feedback');
-  if (body.instructor_id &&
+  if (!body.instructor_id ||
       !await findCompletedLessonWithInstructor(db, enrollmentId, BigInt(body.instructor_id))) {
     throw ApiError.conflict('Feedback requires a completed lesson with this instructor');
   }

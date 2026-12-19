@@ -1,9 +1,9 @@
 import { insert, requireRow, transaction, update } from '../../db/repository.js';
 import { audit, listRows, lockSchool } from './school.model.js';
 
-export function listRecords(resource, actor, query) {
+export function listRecords(resource, actor, query, db) {
   const scope = resource.scope?.(actor);
-  return listRows({ ...resource, scope }, query);
+  return listRows({ ...resource, scope }, query, db);
 }
 
 export function createRecord({ table, serialize }, actor, body) {

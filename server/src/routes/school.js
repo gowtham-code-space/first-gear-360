@@ -5,6 +5,7 @@ import { registerAdmissions } from '../feature/admissions/admissions.routes.js';
 import { registerDocuments } from '../feature/documents/documents.routes.js';
 import { registerFinance } from '../feature/finance/finance.routes.js';
 import { registerFleet } from '../feature/fleet/fleet.routes.js';
+import { registerLearner } from '../feature/learner/learner.routes.js';
 import { registerLearning } from '../feature/learning/learning.routes.js';
 import { registerLicensing } from '../feature/licensing/licensing.routes.js';
 import { registerReporting } from '../feature/reporting/reporting.routes.js';
@@ -43,6 +44,7 @@ export function createSchoolApiRouter() {
   registerDocuments(api);
   registerFinance(api);
   registerFleet(api);
+  registerLearner(api);
   registerLearning(api);
   registerLicensing(api);
   registerReporting(api);

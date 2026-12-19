@@ -95,7 +95,7 @@ export function LessonCredits({ values }) {
         },
         'Booking availability': {
           'Available to book': available,
-          'Total purchased': purchased + extra,
+          'Total purchased': typeof purchased === 'number' && typeof extra === 'number' ? purchased + extra : '—',
         },
       }}
     />

@@ -8,7 +8,25 @@ import {
   findCreditBalance,
   findOwnedEnrollment,
   listBookingResources,
+  listSlotConstraints,
 } from './scheduling.model.js';
+
+const dayMs = 86400000;
+
+export function startOfSchoolDay(date, timezone) {
+  const approximate = Date.parse(date);
+  let low = approximate - 2 * dayMs;
+  let high = approximate + 2 * dayMs;
+  const formatter = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (formatter.format(middle) < date) low = middle;
+    else high = middle;
+  }
+  return new Date(high);
+}
 
 export function localClock(value, timezone) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -120,6 +138,65 @@ export async function getBookingResources(actor) {
   return listBookingResources(prisma);
 }
 
+export async function getLearnerSlots(actor, query, db = prisma) {
+  const enrollment = await findOwnedEnrollment(db, actor, BigInt(query.enrollment_id), false);
+  if (!enrollment) throw ApiError.notFound('Enrolment not found');
+  if (enrollment.status !== 'active') return [];
+  const previous = query.lesson_id && await requireRow(db, 'lessons', BigInt(query.lesson_id));
+  if (previous && (previous.enrollment_id !== enrollment.id || !previous.instructor_id ||
+    !['scheduled', 'confirmed', 'needs_reschedule'].includes(previous.status) || previous.lesson_type === 'rto')) {
+    throw ApiError.notFound('Lesson not found');
+  }
+  const course = await requireRow(db, 'courses', enrollment.course_id);
+  const counts = previous ? previous.counts_toward_credits : course.pricing_model !== 'per_lesson';
+  if (counts) {
+    const balance = await findCreditBalance(db, actor, enrollment.id);
+    if (Number(balance?.available_credits ?? 0) < (previous ? 0 : 1)) return [];
+  }
+  const driven = !['theory', 'simulator'].includes(previous?.lesson_type);
+  const instructorId = BigInt(query.instructor_id);
+  const { instructors, vehicles } = await listBookingResources(db);
+  const instructor = instructors.find((item) => item.id === instructorId);
+  if (!instructor || (driven && !(course.vehicle_type === 'car' ? instructor.can_teach_car : instructor.can_teach_scooter))) {
+    return [];
+  }
+  const compatible = vehicles.filter((vehicle) => vehicle.vehicle_type === course.vehicle_type &&
+    (vehicle.vehicle_type !== 'car' || vehicle.dual_control));
+  const { date } = query;
+  const nextDate = new Date(Date.parse(date) + dayMs).toISOString().slice(0, 10);
+  const from = startOfSchoolDay(date, actor.timezone);
+  const to = startOfSchoolDay(nextDate, actor.timezone);
+  const weekday = new Date(date).getUTCDay() || 7;
+  if (to <= new Date()) return [];
+  const { windows, lessons, leaves, maintenance } = await listSlotConstraints(db, {
+    date, weekday, from, to, instructorId, previous: previous?.id,
+  });
+  const slots = [];
+  const duration = Number(enrollment.lesson_duration_minutes ?? course.lesson_duration_minutes) * 60000;
+  const now = Date.now();
+  for (let tick = from.getTime(); tick + duration < to.getTime(); tick += 15 * 60000) {
+    if (tick <= now) continue;
+    const start = new Date(tick);
+    const end = new Date(tick + duration);
+    const first = localClock(start, actor.timezone).time;
+    const last = localClock(end, actor.timezone).time;
+    if (!windows.some((window) => window.opens_at <= first && window.starts_at <= first &&
+      last <= window.closes_at && last <= window.ends_at)) continue;
+    const overlaps = (row) => row.starts_at < end && row.ends_at > start;
+    const overlapping = lessons.filter(overlaps);
+    if (leaves.some(overlaps) || overlapping.some((row) =>
+      row.learner_id === enrollment.learner_id || row.instructor_id === instructorId)) continue;
+    const vehicle = driven && compatible.find((item) =>
+      !overlapping.some((row) => row.vehicle_id === item.id) &&
+      !maintenance.some((row) => row.vehicle_id === item.id &&
+        (row.status === 'in_progress' || row.scheduled_at >= start && row.scheduled_at < end)));
+    if (!driven || vehicle) {
+      slots.push({ starts_at: start, start_time: first.slice(0, 5), end_time: last.slice(0, 5), vehicle_id: vehicle?.id ?? null });
+    }
+  }
+  return slots;
+}
+
 export async function instructorShift(db, actor, body) {
   await lockSchool(db);
   return { id: await insert(db, 'instructor_shifts', { ...body }) };
@@ -138,6 +215,11 @@ export async function instructorLeave(db, actor, body) {
 export async function lessonReschedule(db, actor, body, lessonId) {
   await lockSchool(db);
   const lesson = await requireRow(db, 'lessons', lessonId, true);
+  if (!actor.permissions.has('calendar.manage') &&
+      (!actor.permissions.has('learning.read_own') || !lesson.enrollment_id ||
+        !await findOwnedEnrollment(db, actor, lesson.enrollment_id))) {
+    throw ApiError.notFound('Lesson not found');
+  }
   if (!['scheduled', 'confirmed', 'needs_reschedule'].includes(lesson.status) || lesson.lesson_type === 'rto') {
     throw ApiError.conflict('Lesson cannot be rescheduled in its current state');
   }
@@ -145,6 +227,7 @@ export async function lessonReschedule(db, actor, body, lessonId) {
     ...body, lesson_type: lesson.lesson_type, enquiry_id: lesson.enquiry_id, enrollment_id: lesson.enrollment_id,
   }, lessonId);
   await update(db, 'lessons', lessonId, { status: 'rescheduled' });
+  await audit(db, actor, 'lessons', lessonId, 'update');
   return result;
 }
 

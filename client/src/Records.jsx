@@ -4,16 +4,18 @@ import { period, Range } from './Insights';
 import { Badge, RecordTable, expand, columnsFor, numeric } from './RecordTable';
 import { label } from './Editor';
 import { SearchableSelect } from './components/ui/SearchableSelect';
-export function Records({ d, k, show, edit, can, role }) {
+export function Records({ d, k, show, edit, can, role, preparedRows, calendarToday, tableColumns, unavailable = false }) {
+  const today = calendarToday || day();
   const [query, q] = useState(''),
     [filters, set] = useState({}),
     [sort, order] = useState(''),
     [page, p] = useState(0),
     [view, switchTo] = useState(k === 'Lessons' ? 'Week' : 'Table'),
-    [date, move] = useState(day()),
+    [date, move] = useState(today),
     [range, choose] = useState('All dates'),
     [custom, change] = useState([day(), day()]);
-  const all = d[k].map((x) => expand(d, k, x)),
+  const records = preparedRows ?? d[k];
+  const all = preparedRows ?? records.map((x) => expand(d, k, x)),
     [from, to] = period(range, custom);
   const rows = all
     .filter(
@@ -43,7 +45,7 @@ export function Records({ d, k, show, edit, can, role }) {
     : k === 'Enquiries' || (k === 'Licences' && !learnerLicences)
       ? ['Table', 'Pipeline']
       : ['Table'];
-  const cols = learnerLessons
+  const cols = tableColumns || (learnerLessons
     ? columnsFor(k).map((c) => (c === 'vehicle' ? 'learningType' : c))
     : learnerLicences
       ? [
@@ -56,7 +58,7 @@ export function Records({ d, k, show, edit, can, role }) {
           'remarks',
           'warning',
         ]
-      : columnsFor(k);
+      : columnsFor(k));
   function csv() {
     const url = URL.createObjectURL(
       new Blob(
@@ -112,8 +114,8 @@ export function Records({ d, k, show, edit, can, role }) {
                 rows.filter((x) => x.date === date).map((x) => x[group]),
               ),
             ];
-  const today = day();
   const offset = page * 12 >= rows.length ? 0 : page * 12;
+  const visibleBuckets = preparedRows && !buckets.length ? ['—'] : buckets;
   return (
     <>
       <div className="tools views" role="group" aria-label="Record view">
@@ -144,7 +146,7 @@ export function Records({ d, k, show, edit, can, role }) {
             ? ['status', 'learningType', 'instructor']
             : ['status', 'course', 'vehicle', 'instructor']
           )
-            .filter((f) => all.some((x) => x[f]))
+            .filter((f) => (preparedRows && (learnerLessons || cols.includes(f))) || all.some((x) => x[f]))
             .map((f) => {
               const opts =
                 f === 'learningType'
@@ -208,7 +210,7 @@ export function Records({ d, k, show, edit, can, role }) {
           )}
           {view === 'Table' ? (
             <>
-              {fields[k].includes('date') && (
+              {fields[k]?.includes('date') && (
                 <Range {...{ value: range, set: choose, custom, change }} />
               )}
               <div className="record-actions">
@@ -237,7 +239,7 @@ export function Records({ d, k, show, edit, can, role }) {
                 >
                   →
                 </button>
-                <button onClick={() => move(day())}>Today</button>
+                <button onClick={() => move(today)}>Today</button>
               </>
             )
           )}
@@ -249,6 +251,7 @@ export function Records({ d, k, show, edit, can, role }) {
             title={k}
             columns={cols}
             rows={rows.slice(offset, offset + 12)}
+            placeholders={Boolean(preparedRows)}
             sort={sort}
             order={(f) => {
               order(f);
@@ -257,13 +260,13 @@ export function Records({ d, k, show, edit, can, role }) {
             onOpen={(x) =>
               show(
                 k,
-                d[k].find((y) => y.id === x.id),
+                records.find((y) => y.id === x.id),
               )
             }
           />
           <footer className="record-pages">
             <span aria-live="polite">
-              {rows.length
+              {unavailable ? '—' : rows.length
                 ? offset +
                   1 +
                   '–' +
@@ -287,7 +290,7 @@ export function Records({ d, k, show, edit, can, role }) {
         </>
       ) : (
         <div className={'board ' + (view === 'Month' ? 'month' : '')}>
-          {buckets.map((b) => {
+          {visibleBuckets.map((b) => {
             const items = rows.filter(
               (x) => x[group] === b &&
                 (group === 'date' || group === 'status' || x.date === date),
@@ -305,15 +308,15 @@ export function Records({ d, k, show, edit, can, role }) {
                         month: 'short',
                       })
                     : b}
-                  <small>{items.length}</small>
+                  <small>{unavailable ? '—' : items.length}</small>
                 </h3>
-                {!items.length && <small>No records</small>}
+                {!items.length && <small>{preparedRows ? '—' : 'No records'}</small>}
                 <BookingList
                   key={view + date}
                   compact={k === 'Lessons'}
                   learnerView={learnerLessons}
                   items={items.sort((a, b) => a.time?.localeCompare(b.time))}
-                  onOpen={(x) => show(k, d[k].find((y) => y.id === x.id))}
+                  onOpen={(x) => show(k, records.find((y) => y.id === x.id))}
                 />
                 {group === 'date' && can(k) && role !== 'Instructor' && (
                   <button onClick={() => edit(k, { date: b })}>+ Book</button>
@@ -323,7 +326,7 @@ export function Records({ d, k, show, edit, can, role }) {
           })}
         </div>
       )}
-      {(!rows.length || (!buckets.length && view !== 'Table')) && (
+      {!preparedRows && (!rows.length || (!buckets.length && view !== 'Table')) && (
         <article role="status">No matching records. Try a different date or filter.</article>
       )}
     </>

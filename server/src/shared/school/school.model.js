@@ -2,12 +2,12 @@ import { ApiError } from '../../utils/ApiError.js';
 import { prisma } from '../../config/prisma.js';
 import { empty, identifier, join, one, sql } from '../../db/repository.js';
 
-export async function listRows({ table, projection = sql`*`, search = [], scope = empty }, query) {
+export async function listRows({ table, projection = sql`*`, search = [], scope = empty }, query, db = prisma) {
   const term = query.q?.replace(/[!%_]/g, '!$&');
   const filters = term && search.length
     ? sql`AND (${join(search.map((column) => sql`${identifier(column)} LIKE ${'%' + term + '%'} ESCAPE '!'`), ' OR ')})`
     : empty;
-  const rows = await prisma.$queryRaw(sql`SELECT ${projection} FROM ${identifier(table)}
+  const rows = await db.$queryRaw(sql`SELECT ${projection} FROM ${identifier(table)}
     WHERE TRUE ${scope} ${filters}
     ${query.after ? sql`AND id > ${BigInt(query.after)}` : empty}
     ORDER BY id LIMIT ${query.limit + 1}`);
@@ -26,7 +26,7 @@ export async function lockSchool(db) {
 }
 
 export function ownedLearnerScope(actor, staffPermission, learnerColumn = 'learner_id') {
-  if (actor.permissions.has(staffPermission)) return empty;
+  if (staffPermission && actor.permissions.has(staffPermission)) return empty;
   return sql`AND ${identifier(learnerColumn)} IN (
     SELECT l.id FROM learners l WHERE l.user_id = ${actor.userId} AND l.status = 'active'
   )`;

@@ -11,6 +11,7 @@ import { UnauthorizedPage } from './pages/UnauthorizedPage.jsx';
 import { ProtectedRoute } from './routes/ProtectedRoute.jsx';
 import { PublicRoute } from './routes/PublicRoute.jsx';
 import School from './School.jsx';
+import LearnerPortal from './feature/learner/LearnerPortal.jsx';
 
 const validModules = Object.keys(fields).concat('Reports');
 
@@ -30,6 +31,11 @@ function RoleRedirect() {
   return <Navigate to={`/${roleConfig.slug}/${normalizeModule(module)}`} replace />;
 }
 
+function RoleWorkspace() {
+  const { user } = useAuth();
+  return getUserRoleConfig(user)?.code === 'learner' ? <LearnerPortal key={user.id} /> : <School />;
+}
+
 export function App() {
   return (
     <AuthProvider>
@@ -42,7 +48,7 @@ export function App() {
           <Route path={ROUTES.AUTH_CALLBACK} element={<AuthCallbackPage />} />
           <Route path={ROUTES.UNAUTHORIZED} element={<UnauthorizedPage />} />
           <Route element={<ProtectedRoute />}>
-            <Route path="/:roleSlug/:module?" element={<School />} />
+            <Route path="/:roleSlug/:module?" element={<RoleWorkspace />} />
             <Route path="/:module?" element={<RoleRedirect />} />
           </Route>
         </Routes>
