@@ -10,6 +10,7 @@ import {
   bill,
   validity,
   latestInstructorReport,
+  availableStaff,
 } from './operations';
 export const label = (f) =>
   ({
@@ -68,6 +69,8 @@ export function Editor({ d, visible, k, row, submit, role }) {
   const learnerBooking = role === 'Learner' && lesson;
   const instructorProgress = role === 'Instructor' && k === 'Progress';
   const instructorMaintenance = role === 'Instructor' && k === 'Maintenance';
+  const receptionistEnquiry = role === 'Receptionist' && k === 'Enquiries';
+  const [previewDoc, setPreviewDoc] = useState(null);
   const currentInstructor =
     row.reporter || row.instructor || visible.Instructors[0]?.name || '';
   const assignedLessonsForDate = (dateValue) =>
@@ -79,12 +82,11 @@ export function Editor({ d, visible, k, row, submit, role }) {
     ).sort(
       (a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id),
     );
-  const slots = booking
-    ? list(
-      Math.max(0, Math.floor((minutes(s.closes) - minutes(s.opens)) / 15)),
-      (i) => clock(minutes(s.opens) + 15 * i),
-    )
-    : [];
+  const operatingSlots = list(
+    Math.max(0, Math.floor((minutes(s.closes) - minutes(s.opens)) / 15)),
+    (i) => clock(minutes(s.opens) + 15 * i),
+  );
+  const slots = booking ? operatingSlots : [];
   const options = {
     status: statuses[k] || 'Active|Inactive',
     verified: 'No|Yes',
@@ -210,6 +212,13 @@ export function Editor({ d, visible, k, row, submit, role }) {
         base.vehicle = dateLessons[0]?.vehicle || '';
       }
     }
+    if (receptionistEnquiry) {
+      if (!row.id && !row.timing) base.timing = operatingSlots[0] || '';
+      const validStaff = availableStaff(d, base.date, base.timing, row.id);
+      if (!row.id || (base.staff && !validStaff.includes(base.staff))) {
+        base.staff = validStaff[0] || '';
+      }
+    }
     return base;
   });
   const [selectedLessonId, setSelectedLessonId] = useState(() => {
@@ -229,6 +238,12 @@ export function Editor({ d, visible, k, row, submit, role }) {
       setSelectedLessonId(firstLesson?.id || '');
       next.time = firstLesson?.time || '';
       next.vehicle = firstLesson?.vehicle || '';
+    }
+    if (receptionistEnquiry && ['date', 'timing'].includes(f)) {
+      const validStaff = availableStaff(d, next.date, next.timing, r.id);
+      if (next.staff && !validStaff.includes(next.staff)) {
+        next.staff = '';
+      }
     }
     if (f === 'course' && wizard && r.plan === 'Full payment')
       next.initial = bill(d, {
@@ -286,6 +301,21 @@ export function Editor({ d, visible, k, row, submit, role }) {
           }
           if (!r.vehicle) {
             err('No vehicle is assigned to the selected slot');
+            return;
+          }
+        }
+        if (receptionistEnquiry) {
+          if (!r.timing) {
+            err('Select an available time slot');
+            return;
+          }
+          const validStaff = availableStaff(d, r.date, r.timing, r.id);
+          if (!validStaff.length) {
+            err('No staff members are available for the selected date and time slot');
+            return;
+          }
+          if (!r.staff || !validStaff.includes(r.staff)) {
+            err('Selected staff member is unavailable for this date and slot');
             return;
           }
         }
@@ -373,6 +403,60 @@ export function Editor({ d, visible, k, row, submit, role }) {
                   }}
                   options={slotOpts}
                 />
+              </label>
+            );
+          }
+          if (receptionistEnquiry && f === 'timing') {
+            return (
+              <label key={f}>
+                Available Time Slots
+                <span aria-hidden="true"> *</span>
+                <SearchableSelect
+                  value={r.timing ?? ''}
+                  required
+                  ariaLabel="Available Time Slots"
+                  placeholder="Select a time slot"
+                  onChange={(nextTime) => update('timing', nextTime)}
+                  options={[
+                    ...(r.timing && !operatingSlots.includes(r.timing)
+                      ? [{ value: r.timing, label: r.timing }]
+                      : []),
+                    ...operatingSlots.map((slot) => ({
+                      value: slot,
+                      label: slot,
+                    })),
+                  ]}
+                />
+              </label>
+            );
+          }
+          if (receptionistEnquiry && f === 'staff') {
+            const staffOpts = availableStaff(d, r.date, r.timing, r.id);
+            return (
+              <label key={f}>
+                Available Staff
+                <span aria-hidden="true"> *</span>
+                <SearchableSelect
+                  value={r.staff ?? ''}
+                  required
+                  disabled={!staffOpts.length}
+                  ariaLabel="Available Staff"
+                  placeholder={
+                    staffOpts.length
+                      ? 'Select staff member'
+                      : 'No staff members available'
+                  }
+                  onChange={(nextStaff) => update('staff', nextStaff)}
+                  options={staffOpts.map((name) => ({
+                    value: name,
+                    label: name,
+                  }))}
+                />
+                {!staffOpts.length && (
+                  <small role="status">
+                    No staff members available for this date and slot
+                  </small>
+                )}
               </label>
             );
           }
@@ -493,52 +577,118 @@ export function Editor({ d, visible, k, row, submit, role }) {
           );
         })}
       </div>
-      {((wizard && step === 3) || k === 'Learners' || k === 'Maintenance') && (
+      {((wizard && step === 3) ||
+        k === 'Learners' ||
+        k === 'Maintenance' ||
+        receptionistEnquiry) && (
         <>
-          <h3>Fictional files only · stored on this device</h3>
-          {(k === 'Maintenance' ? ['Photo'] : docs).map((f) => (
-            <label key={f}>
-              {f} {r.files?.[f] ? '✓' : ''}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,application/pdf"
-                onChange={(e) => {
-                  const file = e.target.files[0];
-                  if (!file) return;
-                  if (
-                    file.size > 300000 ||
-                    !['image/png', 'image/jpeg', 'application/pdf'].includes(
-                      file.type,
-                    )
-                  )
-                    return err('Choose a PNG, JPEG or PDF below 300 KB');
-                  const reader = new FileReader();
-                  reader.onload = () =>
-                    set((prev) => ({
-                      ...prev,
-                      files: { ...prev.files, [f]: reader.result },
-                    }));
-                  reader.readAsDataURL(file);
-                }}
-              />
-            </label>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              update(
-                'files',
-                Object.fromEntries(
-                  (k === 'Maintenance' ? ['Photo'] : docs).map((f) => [
-                    f,
-                    'Sample ' + f,
-                  ]),
-                ),
-              )
-            }
-          >
-            Use sample files
-          </button>
+          <h3>
+            {receptionistEnquiry
+              ? 'Documents (optional)'
+              : 'Fictional files only · stored on this device'}
+          </h3>
+          {(k === 'Maintenance'
+            ? ['Photo']
+            : receptionistEnquiry
+              ? docs.slice(0, 4)
+              : docs
+          ).map((f) => {
+            const value = r.files?.[f];
+            const fileName = r.fileNames?.[f];
+            return (
+              <div key={f} style={{ marginBottom: '10px' }}>
+                <label>
+                  {f}{' '}
+                  {value
+                    ? `✓ Uploaded${fileName ? ' · ' + fileName : ''}`
+                    : ''}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,application/pdf"
+                    onChange={(e) => {
+                      const file = e.target.files[0];
+                      if (!file) return;
+                      if (
+                        file.size > 300000 ||
+                        !['image/png', 'image/jpeg', 'application/pdf'].includes(
+                          file.type,
+                        )
+                      )
+                        return err('Choose a PNG, JPEG or PDF below 300 KB');
+                      const reader = new FileReader();
+                      reader.onload = () =>
+                        set((prev) => ({
+                          ...prev,
+                          files: { ...prev.files, [f]: reader.result },
+                          fileNames: { ...prev.fileNames, [f]: file.name },
+                        }));
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+                {receptionistEnquiry && value && (
+                  <div className="tools" style={{ marginTop: '4px' }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewDoc((curr) => (curr === f ? null : f))
+                      }
+                    >
+                      {previewDoc === f ? 'Hide preview' : 'Preview'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewDoc((curr) => (curr === f ? null : curr));
+                        set((prev) => {
+                          const nextFiles = { ...(prev.files || {}) };
+                          const nextNames = { ...(prev.fileNames || {}) };
+                          delete nextFiles[f];
+                          delete nextNames[f];
+                          return {
+                            ...prev,
+                            files: nextFiles,
+                            fileNames: nextNames,
+                          };
+                        });
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+                {receptionistEnquiry && previewDoc === f && value && (
+                  <article className="document" style={{ marginTop: '6px' }}>
+                    {value.startsWith('data:image') ? (
+                      <img alt={f} src={value} />
+                    ) : value.startsWith('data:application/pdf') ? (
+                      <iframe title={f} src={value} />
+                    ) : (
+                      <p>{value}</p>
+                    )}
+                  </article>
+                )}
+              </div>
+            );
+          })}
+          {!receptionistEnquiry && (
+            <button
+              type="button"
+              onClick={() =>
+                update(
+                  'files',
+                  Object.fromEntries(
+                    (k === 'Maintenance' ? ['Photo'] : docs).map((f) => [
+                      f,
+                      'Sample ' + f,
+                    ]),
+                  ),
+                )
+              }
+            >
+              Use sample files
+            </button>
+          )}
         </>
       )}
       {wizard && step >= 4 && (

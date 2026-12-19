@@ -4,6 +4,7 @@ import { period, Range } from './Insights';
 import { Badge, RecordTable, expand, columnsFor, numeric } from './RecordTable';
 import { label } from './Editor';
 import { SearchableSelect } from './components/ui/SearchableSelect';
+import { vehicleUsage } from './operations';
 export function Records({ d, k, show, edit, can, role }) {
   const [query, q] = useState(''),
     [filters, set] = useState({}),
@@ -13,7 +14,12 @@ export function Records({ d, k, show, edit, can, role }) {
     [date, move] = useState(day()),
     [range, choose] = useState('All dates'),
     [custom, change] = useState([day(), day()]);
-  const all = d[k].map((x) => expand(d, k, x)),
+  const receptionistVehicles = role === 'Receptionist' && k === 'Vehicles';
+  const all = d[k].map((x) =>
+      receptionistVehicles
+        ? { ...expand(d, k, x), ...vehicleUsage(d, x) }
+        : expand(d, k, x),
+    ),
     [from, to] = period(range, custom);
   const rows = all
     .filter(
@@ -60,7 +66,19 @@ export function Records({ d, k, show, edit, can, role }) {
         ]
       : instructorLearners
         ? columnsFor(k).filter((c) => c !== 'verified')
-        : columnsFor(k);
+        : receptionistVehicles
+          ? [
+              'id',
+              'name',
+              'registration',
+              'type',
+              'currentStatus',
+              'assignedInstructor',
+              'assignedLearner',
+              'slotTiming',
+              'lessonStatus',
+            ]
+          : columnsFor(k);
   function csv() {
     const url = URL.createObjectURL(
       new Blob(

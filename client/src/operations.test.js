@@ -10,6 +10,10 @@ import {
   validity,
   instructorReportedVehicles,
   latestInstructorReport,
+  missedLearnerSlots,
+  instructorBreakdownRecords,
+  vehicleUsage,
+  availableStaff,
 } from './operations.js';
 const d = seed(),
   slot = {
@@ -291,4 +295,117 @@ test('instructor role excludes Instructors module and syncs slot-based maintenan
   assert.equal(updated.cost, 1400);
   assert.equal(updated.mechanic, savedReport.mechanic || 'Raj');
   assert.equal(afterInstructorEdit.Maintenance.length, beforeMaintCount + 1);
+});
+test('receptionist role customization: modules, missed slots, breakdowns, vehicle usage, staff availability, and enquiry documents', () => {
+  const recModules = roles.Receptionist.split(' ');
+  assert.equal(recModules.includes('Vehicles'), true);
+  assert.equal(recModules.includes('Trials'), false);
+  assert.equal(recModules.includes('Courses'), false);
+  assert.equal(recModules.includes('Enrollments'), false);
+  assert.equal(roles.Owner.includes('Trials'), true);
+
+  const d = seed();
+  // Missed learner slots: No Show & Absent completed included; Cancelled & Scheduled excluded
+  d.Lessons.push(
+    {
+      id: 'LES-9901',
+      learner: 'Anaya Patil',
+      date: day(0),
+      time: '08:00',
+      instructor: 'Meera Joshi',
+      vehicle: 'Car 7',
+      status: 'No Show',
+      attendance: 'Pending',
+    },
+    {
+      id: 'LES-9902',
+      learner: 'Aarav Kulkarni',
+      date: day(0),
+      time: '09:00',
+      instructor: 'Arjun Rao',
+      vehicle: 'Car 8',
+      status: 'Cancelled',
+      attendance: 'Absent',
+    },
+  );
+  const missed = missedLearnerSlots(d);
+  assert.equal(missed.some((x) => x.id === 'LES-9901'), true);
+  assert.equal(missed.some((x) => x.id === 'LES-9902'), false);
+  assert.equal(
+    missed.every((x) => !['Cancelled', 'Late Cancelled', 'Scheduled', 'Confirmed'].includes(x.status)),
+    true,
+  );
+
+  // Vehicle breakdown status synced with Mechanic
+  const breakdowns = instructorBreakdownRecords(d);
+  assert.equal(breakdowns.some((b) => b.vehicle === 'Car 12' && b.repairStatus === 'Under Maintenance'), true);
+  const [afterMech] = save(d, 'Vehicles', { ...find(d.Vehicles, 'Car 12'), status: 'Available' });
+  const syncedBreakdowns = instructorBreakdownRecords(afterMech);
+  assert.equal(syncedBreakdowns.some((b) => b.vehicle === 'Car 12' && b.repairStatus === 'Completed'), true);
+
+  // Vehicle usage reflects active lesson at current time
+  const activeLesson = d.Lessons.find((x) => x.date === day(0) && x.status === 'Scheduled');
+  const [h, m] = activeLesson.time.split(':').map(Number);
+  const fakeNow = new Date(Date.parse(`${day(0)}T${String(h).padStart(2, '0')}:${String(m + 10).padStart(2, '0')}:00+05:30`));
+  const inUse = vehicleUsage(d, find(d.Vehicles, activeLesson.vehicle), fakeNow);
+  assert.equal(inUse.currentStatus, 'In Use');
+  assert.equal(inUse.assignedInstructor, activeLesson.instructor);
+  assert.equal(inUse.assignedLearner, activeLesson.learner);
+
+  // Staff availability excludes absent/occupied and prevents overlapping enquiry bookings
+  const staffAt0900 = availableStaff(d, day(0), '09:00');
+  assert.equal(staffAt0900.includes('Karan Patil'), false); // Absent in seed
+  assert.equal(staffAt0900.includes('Priya Desai'), true);
+
+  const [withEnq] = save(d, 'Enquiries', {
+    name: 'Riya Verma',
+    phone: '9876543210',
+    course: 'Car Learner',
+    source: 'Walk-in',
+    date: day(0),
+    timing: '09:00',
+    staff: 'Priya Desai',
+    status: 'New',
+    files: { 'Identity proof': 'data:image/png;base64,AAA' },
+    fileNames: { 'Identity proof': 'id.png' },
+  });
+  assert.equal(availableStaff(withEnq, day(0), '09:00').includes('Priya Desai'), false);
+  assert.throws(
+    () =>
+      save(withEnq, 'Enquiries', {
+        name: 'Kabir Mehta',
+        phone: '9876543211',
+        course: 'Car Learner',
+        source: 'Phone call',
+        date: day(0),
+        timing: '09:00',
+        staff: 'Priya Desai',
+        status: 'New',
+      }),
+    /unavailable/,
+  );
+
+  // Enquiry documents carry over when converted to a Learner via Enrollments
+  const [withLearner] = save(withEnq, 'Enrollments', {
+    learner: 'Riya Verma',
+    phone: '9876543210',
+    birth: '1998-05-10',
+    email: 'riya@example.com',
+    address: 'Baner',
+    emergency: '9876543299',
+    course: 'Car Learner',
+    instructor: 'Meera Joshi',
+    timing: 'Morning',
+    pickup: 'Baner',
+    date: day(0),
+    verified: 'No',
+    plan: 'Installments',
+    initial: 3750,
+    method: 'UPI',
+    signature: 'Riya Verma',
+  });
+  assert.equal(
+    find(withLearner.Learners, 'Riya Verma').files['Identity proof'],
+    'data:image/png;base64,AAA',
+  );
 });

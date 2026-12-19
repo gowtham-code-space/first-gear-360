@@ -60,7 +60,7 @@ export const titles = {
 export const roles = {
   Owner: Object.keys(fields).concat('Reports'),
   Receptionist:
-    'Enquiries Trials Learners Courses Enrollments Lessons Licences RTO Invoices Payments Feedback',
+    'Enquiries Learners Lessons Vehicles Licences RTO Invoices Payments Feedback',
   Learner:
     'Courses Lessons Practice Attempts Licences Invoices Payments Feedback',
   Instructor: 'Lessons Learners Progress Maintenance Feedback',

@@ -158,7 +158,7 @@ export default function School() {
       permit(k) &&
       !['Dashboard', 'Attempts', 'Reports'].includes(k) &&
       (role === 'Owner' ||
-        role === 'Receptionist' ||
+        (role === 'Receptionist' && k !== 'Vehicles') ||
         role === 'Accountant' ||
         role === 'Mechanic' ||
         (role === 'Instructor' &&
@@ -267,6 +267,7 @@ export default function School() {
       name = r.name || r.learner;
     const related =
       {
+        Enquiries: ['Documents'],
         Learners: [
           'Enrollments',
           'Documents',
@@ -315,6 +316,7 @@ export default function School() {
     const hidden = [
       'history',
       'files',
+      'fileNames',
       'recovery',
       'profile',
       ...(!['Owner', 'Receptionist', 'Learner'].includes(role)
@@ -407,7 +409,7 @@ export default function School() {
                 !(k === 'Lessons' && !active(r)) && (
                   <button onClick={() => edit(k, r)}>Edit</button>
                 )}
-              {k === 'Enquiries' && r.status !== 'Enrolled' && (
+              {k === 'Enquiries' && r.status !== 'Enrolled' && can('Trials') && (
                 <button
                   onClick={() =>
                     edit('Trials', {
@@ -421,7 +423,8 @@ export default function School() {
                 </button>
               )}
               {['Enquiries', 'Trials'].includes(k) &&
-                !find(data.Learners, name).id && (
+                !find(data.Learners, name).id &&
+                can('Enrollments') && (
                   <button
                     className="primary"
                     onClick={() =>
@@ -431,6 +434,8 @@ export default function School() {
                         course: r.course,
                         timing: r.timing || 'Morning',
                         pickup: r.pickup || '',
+                        ...(r.files ? { files: r.files } : {}),
+                        ...(r.fileNames ? { fileNames: r.fileNames } : {}),
                       })
                     }
                   >
@@ -781,7 +786,7 @@ export default function School() {
             <h1>{titles[module] || module}</h1>
             {module === 'Dashboard' &&
             can('Lessons') &&
-            role !== 'Instructor' ? (
+            !['Instructor', 'Receptionist'].includes(role) ? (
               <button
                 className="primary"
                 onClick={() => edit('Lessons', { pickup: 'Baner' })}
