@@ -1,80 +1,105 @@
-import { useEffect, useState } from 'react';
+import { useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { KeyRound, ShieldCheck } from 'lucide-react';
-import { healthApi } from '../api/health.api.js';
-import { ErrorState } from '../components/feedback/ErrorState.jsx';
-import { StatusBadge } from '../components/ui/Badge.jsx';
-import { Button } from '../components/ui/Button.jsx';
-import { Card, CardBody, CardHeader } from '../components/ui/Card.jsx';
-import { useAuth } from '../hooks/useAuth.js';
-import { AuthLayout } from '../layouts/AuthLayout.jsx';
+import { Icon } from '@iconify/react';
+import car from '@iconify-icons/lucide/car';
+import calendar from '@iconify-icons/lucide/calendar-days';
+import progress from '@iconify-icons/lucide/chart-no-axes-combined';
+import card from '@iconify-icons/lucide/id-card';
+import arrow from '@iconify-icons/lucide/arrow-right';
+import { useAuth } from '../hooks/useAuth';
+
+const features = [
+  [
+    calendar,
+    'Plan lessons',
+    'Book a time, choose an instructor and check your pickup location.',
+  ],
+  [
+    progress,
+    'Track progress',
+    'Review feedback and see which skills to practise next.',
+  ],
+  [
+    card,
+    'Prepare for your licence',
+    'Practise road signs and check your RTO test date.',
+  ],
+];
 
 export function LoginPage() {
   const { loginWithGoogle } = useAuth();
-  const [searchParams] = useSearchParams();
-  const oauthError = searchParams.get('error');
-  const [apiStatus, setApiStatus] = useState('checking');
-
-  useEffect(() => {
-    let active = true;
-    healthApi
-      .getLiveness()
-      .then(() => {
-        if (active) setApiStatus('up');
-      })
-      .catch(() => {
-        if (active) setApiStatus('down');
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
+  const [params] = useSearchParams();
+  const help = useRef(null);
   return (
-    <AuthLayout>
-      <Card>
-        <CardHeader
-          title="Sign in"
-          description="Authenticate with your Google Workspace account to continue."
-          actions={
-            apiStatus === 'up' ? (
-              <StatusBadge status="completed" label="API online" />
-            ) : apiStatus === 'down' ? (
-              <StatusBadge status="failed" label="API offline" />
-            ) : (
-              <StatusBadge status="queued" label="Checking" />
-            )
-          }
-        />
-        <CardBody className="space-y-5">
-          {oauthError ? (
-            <ErrorState
-              title="Google sign-in did not complete"
-              description="Retry Google authentication or verify OAuth credentials in the server environment."
-            />
-          ) : null}
-
-          <div className="rounded-md border border-border bg-input p-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
-                <ShieldCheck className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+    <div className="portal">
+      <nav aria-label="Portal navigation">
+        <strong>
+          <Icon icon={car} width={28} />
+          FirstGear 360
+        </strong>
+        <a href="#about">About</a>
+        <button onClick={() => help.current.showModal()}>Sign-in help</button>
+      </nav>
+      <main>
+        <h1>
+          Welcome to{' '}
+          <span>
+            FirstGear 360
+            <svg aria-hidden="true" viewBox="0 0 300 20">
+              <path
+                d="M3 10 Q94 0 296 6 Q195 6 94 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+        </h1>
+        <div className="portal-columns">
+          <section id="about">
+            <h2>Driving school portal</h2>
+            {features.map(([icon, title, text]) => (
+              <div className="portal-feature" key={title}>
+                <Icon icon={icon} width={22} />
+                <div>
+                  <strong>{title}</strong>
+                  <p>{text}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm font-medium text-foreground">Session security</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Access tokens remain in memory. Refresh tokens rotate automatically via HttpOnly cookies.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <Button onClick={loginWithGoogle} size="lg" className="w-full">
-            <KeyRound className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-            <span>Continue with Google</span>
-          </Button>
-        </CardBody>
-      </Card>
-    </AuthLayout>
+            ))}
+          </section>
+          <section className="portal-access">
+            <h2>Sign in</h2>
+            <p>
+              Use the Google account you registered with FirstGear Driving
+              School.
+            </p>
+            {params.has('error') && (
+              <p role="alert">Google sign-in failed. Please try again.</p>
+            )}
+            <button className="primary" onClick={loginWithGoogle}>
+              Continue with Google <Icon icon={arrow} />
+            </button>
+            <div className="portal-divider">or</div>
+            <a href="/">Explore demo</a>
+            <small>Try the portal with sample records.</small>
+          </section>
+        </div>
+      </main>
+      <footer>
+        FirstGear Driving School · Pune <a href="#about">About the portal</a>
+      </footer>
+      <dialog ref={help} aria-labelledby="help-title">
+        <h2 id="help-title">Sign-in help</h2>
+        <p>
+          Choose Continue with Google, then select the account you use at
+          school. If the wrong account appears, choose “Use another account” on
+          Google’s sign-in screen.
+        </p>
+        <p>For a preview without an account, choose Explore demo.</p>
+        <button onClick={() => help.current.close()}>Close</button>
+      </dialog>
+    </div>
   );
 }
