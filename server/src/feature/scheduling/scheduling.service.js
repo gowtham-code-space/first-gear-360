@@ -2,7 +2,13 @@ import { insert, one, requireRow, sql, update } from '../../db/repository.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { audit, lockTenant } from '../../shared/school/school.model.js';
 
-import { activeBookingStatuses, findBookingConflict } from './scheduling.model.js';
+import {
+  activeBookingStatuses,
+  findBookingConflict,
+  findCreditBalance,
+  findOwnedEnrollment,
+  listBookingResources,
+} from './scheduling.model.js';
 
 export function localClock(value, timezone) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -90,6 +96,30 @@ export async function bookLesson(db, actor, body, previous = null) {
   return { id: lessonId, status: 'scheduled' };
 }
 
+export async function bookRequestedLesson(db, actor, body) {
+  if (!actor.permissions.has('calendar.manage')) {
+    if (!actor.permissions.has('learning.read_own') ||
+        !body.enrollment_id || !['practical', 'extra', 'refresher'].includes(body.lesson_type)) {
+      throw ApiError.forbidden('Learners may book driving lessons for their own enrolments');
+    }
+    await lockTenant(db, actor.tenantId);
+    if (!await findOwnedEnrollment(db, actor, BigInt(body.enrollment_id))) {
+      throw ApiError.notFound('Enrolment not found');
+    }
+  }
+  return bookLesson(db, actor, body);
+}
+
+export async function getCreditBalance(actor, enrollmentId) {
+  const balance = await findCreditBalance(prisma, actor, enrollmentId);
+  if (!balance) throw ApiError.notFound('Enrolment not found');
+  return balance;
+}
+
+export async function getBookingResources(actor) {
+  return listBookingResources(prisma, actor.tenantId);
+}
+
 export async function instructorShift(db, actor, body) {
   await lockTenant(db, actor.tenantId);
   return { id: await insert(db, 'instructor_shifts', { tenant_id: actor.tenantId, ...body }) };
@@ -122,9 +152,17 @@ export async function lessonReschedule(db, actor, body, lessonId) {
 export async function lessonStatus(db, actor, body, lessonId) {
   await lockTenant(db, actor.tenantId);
   const lesson = await requireRow(db, 'lessons', actor.tenantId, lessonId, true);
-  if (!actor.permissions.has('calendar.manage')) {
+  let cancellationSource = body.source ?? 'school';
+  if (!actor.permissions.has('calendar.manage') && body.action === 'cancel') {
+    if (!actor.permissions.has('learning.read_own') || !lesson.enrollment_id ||
+        !await findOwnedEnrollment(db, actor, lesson.enrollment_id)) {
+      throw ApiError.notFound('Lesson not found');
+    }
+    cancellationSource = 'learner';
+  } else if (!actor.permissions.has('calendar.manage')) {
     const instructor = lesson.instructor_id && await requireRow(db, 'instructors', actor.tenantId, lesson.instructor_id);
-    if (instructor?.user_id !== actor.userId || !['start', 'complete', 'no_show'].includes(body.action)) {
+    if (!actor.permissions.has('learning.record') ||
+        instructor?.user_id !== actor.userId || !['start', 'complete', 'no_show'].includes(body.action)) {
       throw ApiError.forbidden();
     }
   }
@@ -144,10 +182,10 @@ export async function lessonStatus(db, actor, body, lessonId) {
   if (body.action === 'cancel') {
     const settings = await one(db, sql`SELECT cancellation_notice_minutes FROM school_settings WHERE tenant_id = ${actor.tenantId}`);
     const notice = (lesson.starts_at.getTime() - now.getTime()) / 60000;
-    consume = body.source === 'learner' && notice < Number(settings?.cancellation_notice_minutes ?? 180);
+    consume = cancellationSource === 'learner' && notice < Number(settings?.cancellation_notice_minutes ?? 180);
     Object.assign(changes, {
       status: consume ? 'late_cancelled' : 'cancelled', cancelled_at: now, cancelled_by: actor.userId,
-      cancellation_source: body.source ?? 'school', cancellation_reason: body.reason ?? null,
+      cancellation_source: cancellationSource, cancellation_reason: body.reason ?? null,
     });
   } else {
     changes.status = { confirm: 'confirmed', start: 'in_progress', complete: 'completed', no_show: 'no_show' }[body.action];
@@ -168,3 +206,4 @@ export async function lessonStatus(db, actor, body, lessonId) {
   await audit(db, actor, 'lessons', lessonId, 'update');
   return { id: lessonId, status: changes.status };
 }
+import { prisma } from '../../config/prisma.js';

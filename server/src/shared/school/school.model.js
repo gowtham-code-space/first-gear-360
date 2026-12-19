@@ -23,6 +23,14 @@ export async function lockTenant(db, tenantId) {
   await one(db, sql`SELECT id FROM tenants WHERE id = ${tenantId} AND is_active = TRUE FOR UPDATE`);
 }
 
+export function ownedLearnerScope(actor, staffPermission, learnerColumn = 'learner_id') {
+  if (actor.permissions.has(staffPermission)) return empty;
+  return sql`AND ${identifier(learnerColumn)} IN (
+    SELECT l.id FROM learners l WHERE l.tenant_id = ${actor.tenantId}
+      AND l.user_id = ${actor.userId} AND l.status = 'active'
+  )`;
+}
+
 export function learnerScope(actor, permission, grantColumn) {
   if (actor.permissions.has(permission)) return sql``;
   const progress = grantColumn === 'can_view_progress';

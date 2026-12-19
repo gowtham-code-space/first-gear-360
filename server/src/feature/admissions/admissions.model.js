@@ -1,4 +1,5 @@
 import { sql } from '../../db/repository.js';
+import { ownedLearnerScope } from '../../shared/school/school.model.js';
 
 export const coursesResource = { table: 'courses', search: ['name', 'code'] };
 
@@ -16,9 +17,14 @@ export const learnersResource = {
   table: 'learners',
   search: ['learner_code', 'full_name', 'phone'],
   serialize: true,
+  scope: (actor) => ownedLearnerScope(actor, 'admissions.manage', 'id'),
 };
 
-export const enrollmentsResource = { table: 'enrollments', search: ['enrollment_code'] };
+export const enrollmentsResource = {
+  table: 'enrollments',
+  search: ['enrollment_code'],
+  scope: (actor) => ownedLearnerScope(actor, 'admissions.manage'),
+};
 
 export const learnerDocumentsResource = {
   table: 'learner_documents',

@@ -12,8 +12,8 @@ import * as controllers from './licensing.controller.js';
 const licence = 'licence.manage';
 
 export function registerLicensing({ browse, command }) {
-  browse('/licences', licence, licencesResource);
-  browse('/rto-tests', licence, rtoTestsResource);
+  browse('/licences', [licence, 'learning.read_own'], licencesResource);
+  browse('/rto-tests', [licence, 'learning.read_own'], rtoTestsResource);
   command('/enrollments/:id/licence', licence, licenceCreateBody, controllers.licenceCreate);
   command('/licences/:id/documents', licence, licenceDocumentsBody, controllers.licenceDocuments);
   command('/licences/:id/issue-learner-licence', licence, licenceIssueDemoBody, controllers.licenceIssueDemo);
