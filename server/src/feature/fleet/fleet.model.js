@@ -18,7 +18,6 @@ export const vehicleUsageResource = { table: 'vehicle_usage' };
 
 export const trafficFinesResource = { table: 'traffic_fines', search: ['fine_reference'] };
 
-export function findUsageOverlap(db, tenantId, vehicleId, startsAt, endsAt) {
-  return one(db, sql`SELECT id FROM vehicle_usage WHERE tenant_id = ${tenantId}
-    AND vehicle_id = ${vehicleId} AND starts_at < ${endsAt} AND (ends_at IS NULL OR ends_at > ${startsAt})`);
+export function findUsageOverlap(db, vehicleId, startsAt, endsAt) {
+  return one(db, sql`SELECT id FROM vehicle_usage WHERE vehicle_id = ${vehicleId} AND starts_at < ${endsAt} AND (ends_at IS NULL OR ends_at > ${startsAt})`);
 }

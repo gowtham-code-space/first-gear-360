@@ -32,9 +32,9 @@ export const learnerDocumentsResource = {
   scope: (actor) => ownedLearnerScope(actor, 'admissions.manage'),
 };
 
-export function listVerifiedEnrollmentDocuments(db, tenantId, learnerId, enrollmentId) {
+export function listVerifiedEnrollmentDocuments(db, learnerId, enrollmentId) {
   return db.$queryRaw(sql`SELECT document_type, verified_at FROM learner_documents
-      WHERE tenant_id = ${tenantId} AND learner_id = ${learnerId}
+      WHERE learner_id = ${learnerId}
         AND (enrollment_id = ${enrollmentId} OR enrollment_id IS NULL)
         AND status = 'verified' AND (expiry_date IS NULL OR expiry_date >= UTC_DATE())`);
 }

@@ -1,4 +1,4 @@
-import { requirePermission } from '../../middleware/tenant.js';
+import { requirePermission } from '../../middleware/membership.js';
 import {
   invoiceCreateBody,
   invoiceStatusBody,
@@ -19,7 +19,7 @@ import * as controllers from './finance.controller.js';
 
 const finance = 'finance.manage';
 
-const readers = [finance, 'finance.read_own', 'learning.read_authorized'];
+const readers = [finance, 'finance.read_own'];
 
 export function registerFinance({ router, browse, catalog, command, searchLimiter }) {
   browse('/invoices', readers, invoicesResource);

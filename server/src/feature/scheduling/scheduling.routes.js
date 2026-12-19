@@ -19,7 +19,7 @@ import * as controllers from './scheduling.controller.js';
 
 const calendar = 'calendar.manage';
 
-const staffRead = [calendar, 'learning.record', 'learning.read_own', 'learning.read_authorized'];
+const staffRead = [calendar, 'learning.record', 'learning.read_own'];
 
 export function registerScheduling({ router, catalog, browse, command }) {
   catalog('/instructors', 'school.manage', instructorsResource, {
@@ -38,12 +38,12 @@ export function registerScheduling({ router, catalog, browse, command }) {
   browse('/lessons', staffRead, lessonsResource);
   router.get('/lesson-resources', requirePermission(calendar, 'learning.read_own'), controllers.bookingResources);
   router.get('/enrollments/:id/lesson-credits',
-    requirePermission(calendar, 'admissions.manage', 'learning.read_own', 'learning.read_authorized'),
+    requirePermission(calendar, 'admissions.manage', 'learning.read_own'),
     validate({ params }), controllers.creditBalance);
   command('/lessons', [calendar, 'learning.read_own'], lessonBookBody, controllers.lessonBook);
   command('/lessons/:id/reschedule', calendar, lessonRescheduleBody, controllers.lessonReschedule);
   command('/lessons/:id/status', [calendar, 'learning.record', 'learning.read_own'], lessonStatusBody, controllers.lessonStatus);
 }
-import { requirePermission } from '../../middleware/tenant.js';
+import { requirePermission } from '../../middleware/membership.js';
 import { validate } from '../../middleware/validate.js';
 import { params } from '../../shared/school/school.validation.js';

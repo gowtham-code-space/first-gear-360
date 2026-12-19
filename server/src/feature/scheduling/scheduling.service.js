@@ -1,6 +1,6 @@
 import { insert, one, requireRow, sql, update } from '../../db/repository.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { audit, lockTenant } from '../../shared/school/school.model.js';
+import { audit, lockSchool } from '../../shared/school/school.model.js';
 
 import {
   activeBookingStatuses,
@@ -21,11 +21,11 @@ export function localClock(value, timezone) {
 }
 
 export async function bookLesson(db, actor, body, previous = null) {
-  await lockTenant(db, actor.tenantId);
-  const t = actor.tenantId;
+  await lockSchool(db);
+
   const trial = body.lesson_type === 'trial';
-  const enquiry = trial && body.enquiry_id ? await requireRow(db, 'enquiries', t, BigInt(body.enquiry_id)) : null;
-  const enrollment = body.enrollment_id ? await requireRow(db, 'enrollments', t, BigInt(body.enrollment_id)) : null;
+  const enquiry = trial && body.enquiry_id ? await requireRow(db, 'enquiries', BigInt(body.enquiry_id)) : null;
+  const enrollment = body.enrollment_id ? await requireRow(db, 'enrollments', BigInt(body.enrollment_id)) : null;
   if (trial === Boolean(enrollment) || (trial && !enquiry) || (!trial && body.enquiry_id)) {
     throw ApiError.conflict('Supply the enquiry for a trial or the enrolment for a lesson');
   }
@@ -34,13 +34,13 @@ export async function bookLesson(db, actor, body, previous = null) {
   const learnerId = enrollment?.learner_id ?? enquiry?.learner_id ?? null;
   const courseId = enrollment?.course_id ?? enquiry?.interested_course_id;
   if (!courseId) throw ApiError.conflict('Select a course for the enquiry first');
-  const course = await requireRow(db, 'courses', t, courseId);
+  const course = await requireRow(db, 'courses', courseId);
   if (learnerId) {
-    const learner = await requireRow(db, 'learners', t, learnerId);
+    const learner = await requireRow(db, 'learners', learnerId);
     if (learner.status !== 'active') throw ApiError.conflict('Learner must be active');
   }
-  const instructor = await requireRow(db, 'instructors', t, BigInt(body.instructor_id));
-  const vehicle = body.vehicle_id ? await requireRow(db, 'vehicles', t, BigInt(body.vehicle_id)) : null;
+  const instructor = await requireRow(db, 'instructors', BigInt(body.instructor_id));
+  const vehicle = body.vehicle_id ? await requireRow(db, 'vehicles', BigInt(body.vehicle_id)) : null;
   const driven = !['theory', 'simulator'].includes(body.lesson_type);
   const woman = Boolean(body.prefers_woman_instructor ?? enrollment?.prefers_woman_instructor ?? false);
   const qualification = course.vehicle_type === 'car' ? instructor.can_teach_car : instructor.can_teach_scooter;
@@ -62,36 +62,36 @@ export async function bookLesson(db, actor, body, previous = null) {
   const from = localClock(start, actor.timezone);
   const to = localClock(end, actor.timezone);
   if (from.date !== to.date) throw ApiError.conflict('A lesson must start and end on the same school day');
-  const hours = await one(db, sql`SELECT id FROM operating_hours WHERE tenant_id = ${t} AND weekday = ${from.weekday}
+  const hours = await one(db, sql`SELECT id FROM operating_hours WHERE weekday = ${from.weekday}
     AND is_closed = FALSE AND opens_at <= ${from.time} AND closes_at >= ${to.time}`);
-  const shift = await one(db, sql`SELECT id FROM instructor_shifts WHERE tenant_id = ${t} AND instructor_id = ${instructor.id}
+  const shift = await one(db, sql`SELECT id FROM instructor_shifts WHERE instructor_id = ${instructor.id}
     AND weekday = ${from.weekday} AND starts_at <= ${from.time} AND ends_at >= ${to.time}
     AND effective_from <= ${from.date} AND (effective_until IS NULL OR effective_until >= ${from.date})`);
-  const leave = await one(db, sql`SELECT id FROM instructor_leaves WHERE tenant_id = ${t} AND instructor_id = ${instructor.id}
+  const leave = await one(db, sql`SELECT id FROM instructor_leaves WHERE instructor_id = ${instructor.id}
     AND status = 'approved' AND starts_at < ${end} AND ends_at > ${start}`);
   if (!hours || !shift || leave) throw ApiError.conflict('Slot falls outside school hours or instructor availability');
-  const conflict = await findBookingConflict(db, t, {
+  const conflict = await findBookingConflict(db, {
     start, end, instructorId: instructor.id, vehicleId: vehicle?.id ?? null,
     learnerId, enquiryId: enquiry?.id ?? null, previous,
   });
   if (conflict) throw ApiError.conflict('Learner, instructor, vehicle or enquiry already has an overlapping booking');
-  const maintenance = vehicle && await one(db, sql`SELECT id FROM maintenance_jobs WHERE tenant_id = ${t} AND vehicle_id = ${vehicle.id}
+  const maintenance = vehicle && await one(db, sql`SELECT id FROM maintenance_jobs WHERE vehicle_id = ${vehicle.id}
     AND (status = 'in_progress' OR (status = 'scheduled' AND scheduled_at >= ${start} AND scheduled_at < ${end}))`);
   if (maintenance) throw ApiError.conflict('Vehicle is reserved for maintenance');
   const counts = ['practical', 'extra'].includes(body.lesson_type);
   if (counts) {
     const credit = await one(db, sql`SELECT available_credits FROM v_enrollment_credits
-      WHERE tenant_id = ${t} AND enrollment_id = ${enrollment.id}`);
+      WHERE enrollment_id = ${enrollment.id}`);
     if (Number(credit?.available_credits ?? 0) < (previous ? 0 : 1)) throw ApiError.conflict('No unreserved lesson credit is available');
   }
   const lessonId = await insert(db, 'lessons', {
-    tenant_id: t, learner_id: learnerId, enquiry_id: enquiry?.id ?? null, enrollment_id: enrollment?.id ?? null,
+    learner_id: learnerId, enquiry_id: enquiry?.id ?? null, enrollment_id: enrollment?.id ?? null,
     instructor_id: instructor.id, vehicle_id: vehicle?.id ?? null, lesson_type: body.lesson_type,
     starts_at: start, ends_at: end, pickup_location: body.pickup_location ?? enrollment?.pickup_location ?? null,
     prefers_woman_instructor: woman, counts_toward_credits: counts, booked_by: actor.userId,
     rescheduled_from_id: previous,
   });
-  if (enquiry) await update(db, 'enquiries', t, enquiry.id, { status: 'trial_scheduled' });
+  if (enquiry) await update(db, 'enquiries', enquiry.id, { status: 'trial_scheduled' });
   await audit(db, actor, 'lessons', lessonId, 'create');
   return { id: lessonId, status: 'scheduled' };
 }
@@ -102,7 +102,7 @@ export async function bookRequestedLesson(db, actor, body) {
         !body.enrollment_id || !['practical', 'extra', 'refresher'].includes(body.lesson_type)) {
       throw ApiError.forbidden('Learners may book driving lessons for their own enrolments');
     }
-    await lockTenant(db, actor.tenantId);
+    await lockSchool(db);
     if (!await findOwnedEnrollment(db, actor, BigInt(body.enrollment_id))) {
       throw ApiError.notFound('Enrolment not found');
     }
@@ -117,41 +117,40 @@ export async function getCreditBalance(actor, enrollmentId) {
 }
 
 export async function getBookingResources(actor) {
-  return listBookingResources(prisma, actor.tenantId);
+  return listBookingResources(prisma);
 }
 
 export async function instructorShift(db, actor, body) {
-  await lockTenant(db, actor.tenantId);
-  return { id: await insert(db, 'instructor_shifts', { tenant_id: actor.tenantId, ...body }) };
+  await lockSchool(db);
+  return { id: await insert(db, 'instructor_shifts', { ...body }) };
 }
 
 export async function instructorLeave(db, actor, body) {
-  await lockTenant(db, actor.tenantId);
-  const clash = await one(db, sql`SELECT id FROM lessons WHERE tenant_id = ${actor.tenantId}
-    AND instructor_id = ${BigInt(body.instructor_id)} AND status IN ${activeBookingStatuses}
+  await lockSchool(db);
+  const clash = await one(db, sql`SELECT id FROM lessons WHERE instructor_id = ${BigInt(body.instructor_id)} AND status IN ${activeBookingStatuses}
     AND starts_at < ${body.ends_at} AND ends_at > ${body.starts_at}`);
   if (clash) throw ApiError.conflict('Reassign conflicting lessons before approving this leave');
   return { id: await insert(db, 'instructor_leaves', {
-    tenant_id: actor.tenantId, ...body, status: 'approved', approved_by: actor.userId,
+    ...body, status: 'approved', approved_by: actor.userId,
   }) };
 }
 
 export async function lessonReschedule(db, actor, body, lessonId) {
-  await lockTenant(db, actor.tenantId);
-  const lesson = await requireRow(db, 'lessons', actor.tenantId, lessonId, true);
+  await lockSchool(db);
+  const lesson = await requireRow(db, 'lessons', lessonId, true);
   if (!['scheduled', 'confirmed', 'needs_reschedule'].includes(lesson.status) || lesson.lesson_type === 'rto') {
     throw ApiError.conflict('Lesson cannot be rescheduled in its current state');
   }
   const result = await bookLesson(db, actor, {
     ...body, lesson_type: lesson.lesson_type, enquiry_id: lesson.enquiry_id, enrollment_id: lesson.enrollment_id,
   }, lessonId);
-  await update(db, 'lessons', actor.tenantId, lessonId, { status: 'rescheduled' });
+  await update(db, 'lessons', lessonId, { status: 'rescheduled' });
   return result;
 }
 
 export async function lessonStatus(db, actor, body, lessonId) {
-  await lockTenant(db, actor.tenantId);
-  const lesson = await requireRow(db, 'lessons', actor.tenantId, lessonId, true);
+  await lockSchool(db);
+  const lesson = await requireRow(db, 'lessons', lessonId, true);
   let cancellationSource = body.source ?? 'school';
   if (!actor.permissions.has('calendar.manage') && body.action === 'cancel') {
     if (!actor.permissions.has('learning.read_own') || !lesson.enrollment_id ||
@@ -160,7 +159,7 @@ export async function lessonStatus(db, actor, body, lessonId) {
     }
     cancellationSource = 'learner';
   } else if (!actor.permissions.has('calendar.manage')) {
-    const instructor = lesson.instructor_id && await requireRow(db, 'instructors', actor.tenantId, lesson.instructor_id);
+    const instructor = lesson.instructor_id && await requireRow(db, 'instructors', lesson.instructor_id);
     if (!actor.permissions.has('learning.record') ||
         instructor?.user_id !== actor.userId || !['start', 'complete', 'no_show'].includes(body.action)) {
       throw ApiError.forbidden();
@@ -180,7 +179,7 @@ export async function lessonStatus(db, actor, body, lessonId) {
   const changes = {};
   let consume = body.action === 'complete';
   if (body.action === 'cancel') {
-    const settings = await one(db, sql`SELECT cancellation_notice_minutes FROM school_settings WHERE tenant_id = ${actor.tenantId}`);
+    const settings = await one(db, sql`SELECT cancellation_notice_minutes FROM school_settings `);
     const notice = (lesson.starts_at.getTime() - now.getTime()) / 60000;
     consume = cancellationSource === 'learner' && notice < Number(settings?.cancellation_notice_minutes ?? 180);
     Object.assign(changes, {
@@ -195,14 +194,14 @@ export async function lessonStatus(db, actor, body, lessonId) {
   }
   if (consume && lesson.counts_toward_credits) {
     await insert(db, 'lesson_credit_entries', {
-      tenant_id: actor.tenantId, enrollment_id: lesson.enrollment_id, lesson_id: lessonId, entry_type: 'consume',
+      enrollment_id: lesson.enrollment_id, lesson_id: lessonId, entry_type: 'consume',
       credit_delta: -1, idempotency_key: `consume:${lessonId}`, created_by: actor.userId,
     });
   }
   if (lesson.lesson_type === 'trial' && body.action === 'complete') {
-    await update(db, 'enquiries', actor.tenantId, lesson.enquiry_id, { status: 'trial_completed' });
+    await update(db, 'enquiries', lesson.enquiry_id, { status: 'trial_completed' });
   }
-  await update(db, 'lessons', actor.tenantId, lessonId, changes);
+  await update(db, 'lessons', lessonId, changes);
   await audit(db, actor, 'lessons', lessonId, 'update');
   return { id: lessonId, status: changes.status };
 }

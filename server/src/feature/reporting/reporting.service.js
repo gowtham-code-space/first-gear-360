@@ -53,10 +53,10 @@ export async function getReportActivity(actor, query, db = prisma) {
     from, to, start: startOfSchoolDay(from, actor.timezone), end: startOfSchoolDay(advanceDays(to, 1), actor.timezone),
   };
   const [financialRows, enrollments, instructors, vehicles] = await Promise.all([
-    listFinancialActivity(db, actor.tenantId, range),
-    listEnrollmentActivity(db, actor.tenantId, range),
-    listTeachingActivity(db, actor.tenantId, range),
-    listVehicleActivity(db, actor.tenantId, range),
+    listFinancialActivity(db, range),
+    listEnrollmentActivity(db, range),
+    listTeachingActivity(db, range),
+    listVehicleActivity(db, range),
   ]);
   const months = new Map();
   for (const month = new Date(`${from.slice(0, 7)}-01`); month <= new Date(to); month.setUTCMonth(month.getUTCMonth() + 1)) {
@@ -83,19 +83,19 @@ export async function getDashboardOverview(actor, db = prisma) {
   const dueBy = advanceDays(today, 30);
   const has = (...permissions) => permissions.some((permission) => actor.permissions.has(permission));
   const work = {};
-  if (has('calendar.manage', 'learning.record', 'learning.read_own', 'learning.read_authorized')) {
+  if (has('calendar.manage', 'learning.record', 'learning.read_own')) {
     work.lessons = listDashboardLessons(db, actor, start, end);
   }
-  if (has('admissions.manage')) work.recent_enrollments = listRecentEnrollments(db, actor.tenantId);
-  if (has('finance.manage', 'finance.read_own', 'learning.read_authorized')) {
+  if (has('admissions.manage')) work.recent_enrollments = listRecentEnrollments(db);
+  if (has('finance.manage', 'finance.read_own')) {
     work.pending_invoices = listPendingInvoices(db, actor);
   }
   if (has('licence.manage', 'learning.read_own')) {
     work.upcoming_tests = listUpcomingRtoTests(db, actor, now);
     work.expiring_licences = listExpiringLicences(db, actor, today, dueBy);
   }
-  if (has('fleet.manage', 'calendar.manage')) work.fleet_attention = listFleetAttention(db, actor.tenantId, dueBy);
-  if (has('calendar.manage')) work.instructor_absences = listInstructorAbsences(db, actor.tenantId, today, start, end);
+  if (has('fleet.manage', 'calendar.manage')) work.fleet_attention = listFleetAttention(db, dueBy);
+  if (has('calendar.manage')) work.instructor_absences = listInstructorAbsences(db, today, start, end);
   const queues = await Promise.all(Object.entries(work).map(async ([name, promise]) => [name, await promise]));
   return { date: today, timezone: actor.timezone, ...Object.fromEntries(queues) };
 }

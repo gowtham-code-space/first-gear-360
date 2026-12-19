@@ -1,10 +1,10 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { LoadingState } from '../components/feedback/LoadingState.jsx';
-import { ROUTES } from '../constants/routes.js';
+import { getRoleHomePath } from '../constants/roles.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export function PublicRoute() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -15,7 +15,7 @@ export function PublicRoute() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={ROUTES.HOME} replace />;
+    return <Navigate to={getRoleHomePath(user)} replace />;
   }
 
   return <Outlet />;

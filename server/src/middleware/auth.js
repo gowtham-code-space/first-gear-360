@@ -21,7 +21,7 @@ export function authenticate(req, _res, next) {
       id: payload.sub,
       email: payload.email,
       role: payload.role,
-      tenantId: payload.tid,
+      ...(payload.familyId ? { familyId: payload.familyId } : {}),
     };
     return next();
   } catch (_error) {

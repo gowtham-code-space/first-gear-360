@@ -15,12 +15,42 @@ export const authController = {
   getMembership(req, res) {
     const membership = req.membership;
     return sendSuccess(res, { data: {
-      tenantId: membership.tenantId,
       userId: membership.userId,
       timezone: membership.timezone,
       roles: [...membership.roles].sort(),
       permissions: [...membership.permissions].sort(),
     } });
+  },
+
+  async signup(req, res) {
+    const user = await authService.signupWithPassword(req.validated.body);
+    const { accessToken, refreshToken } = await authService.issueSessionTokens(
+      user,
+      extractRequestMetadata(req)
+    );
+    const cookieMaxAge = parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN);
+    res.cookie(env.COOKIE_NAME, refreshToken, getRefreshCookieOptions(env, cookieMaxAge));
+
+    return sendSuccess(res, {
+      statusCode: 201,
+      message: 'Account created successfully',
+      data: { accessToken, user },
+    });
+  },
+
+  async login(req, res) {
+    const user = await authService.loginWithPassword(req.validated.body);
+    const { accessToken, refreshToken } = await authService.issueSessionTokens(
+      user,
+      extractRequestMetadata(req)
+    );
+    const cookieMaxAge = parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN);
+    res.cookie(env.COOKIE_NAME, refreshToken, getRefreshCookieOptions(env, cookieMaxAge));
+
+    return sendSuccess(res, {
+      message: 'Signed in successfully',
+      data: { accessToken, user },
+    });
   },
 
   async googleCallback(req, res) {
@@ -60,7 +90,9 @@ export const authController = {
 
   async logout(req, res) {
     const rawRefreshToken = req.cookies?.[env.COOKIE_NAME];
-    await authService.logout(rawRefreshToken, req.user?.id);
+    const authHeader = req.headers.authorization;
+    const rawAccessToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    await authService.logout(rawRefreshToken, rawAccessToken);
     res.clearCookie(env.COOKIE_NAME, getRefreshCookieOptions(env));
 
     return sendSuccess(res, {
@@ -70,7 +102,7 @@ export const authController = {
   },
 
   async getMe(req, res) {
-    const user = await authService.getCurrentUser(req.user.id, req.user.tenantId);
+    const user = await authService.getCurrentUser(req.user.id, req.user.familyId);
     return sendSuccess(res, {
       message: 'Current user fetched',
       data: { user },
@@ -78,7 +110,7 @@ export const authController = {
   },
 
   async listSessions(req, res) {
-    const sessions = await authService.listSessions(req.user.id, req.user.tenantId);
+    const sessions = await authService.listSessions(req.user.id);
     return sendSuccess(res, {
       message: 'Active sessions fetched',
       data: { sessions },
@@ -87,7 +119,7 @@ export const authController = {
 
   async revokeSession(req, res) {
     const { sessionId } = req.validated.params;
-    await authService.revokeSession(sessionId, req.user.id, req.user.tenantId);
+    await authService.revokeSession(sessionId, req.user.id);
     return sendSuccess(res, {
       message: 'Session revoked',
       data: {},

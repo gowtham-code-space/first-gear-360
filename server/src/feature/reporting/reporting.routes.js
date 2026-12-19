@@ -1,4 +1,4 @@
-import { requirePermission } from '../../middleware/tenant.js';
+import { requirePermission } from '../../middleware/membership.js';
 import { validate } from '../../middleware/validate.js';
 import { dashboardOverview, reportActivity } from './reporting.controller.js';
 import { activityQuery } from './reporting.validation.js';

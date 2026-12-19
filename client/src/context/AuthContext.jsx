@@ -11,12 +11,22 @@ import { GOOGLE_OAUTH_URL } from '../api/config.js';
 
 export const AuthContext = createContext(null);
 
+const SESSION_FLAG_KEY = 'fg_session';
+
+function clearLegacyDemoKeys() {
+  localStorage.removeItem(SESSION_FLAG_KEY);
+  sessionStorage.removeItem('googleSession');
+  sessionStorage.removeItem('demoRole');
+  sessionStorage.removeItem('pendingPortalGroup');
+  sessionStorage.removeItem('pendingAuthMode');
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState('loading');
 
   const clearSession = useCallback(() => {
-    sessionStorage.removeItem('googleSession');
+    clearLegacyDemoKeys();
     setAccessToken(null);
     setUser(null);
     setStatus('unauthenticated');
@@ -25,14 +35,14 @@ export function AuthProvider({ children }) {
   const applySession = useCallback(
     (payload) => {
       if (payload?.accessToken && payload?.user) {
+        localStorage.setItem(SESSION_FLAG_KEY, '1');
         setAccessToken(payload.accessToken);
-        sessionStorage.googleSession = '1';
         setUser(payload.user);
         setStatus('authenticated');
-        return true;
+        return payload.user;
       }
       clearSession();
-      return false;
+      return null;
     },
     [clearSession],
   );
@@ -43,7 +53,7 @@ export function AuthProvider({ children }) {
       return applySession(payload);
     } catch (_error) {
       clearSession();
-      return false;
+      return null;
     }
   }, [applySession, clearSession]);
 
@@ -51,7 +61,6 @@ export function AuthProvider({ children }) {
     registerAuthHandlers({
       onTokenRefreshed: (payload) => {
         if (payload?.user) {
-          sessionStorage.googleSession = '1';
           setUser(payload.user);
           setStatus('authenticated');
         }
@@ -61,14 +70,36 @@ export function AuthProvider({ children }) {
       },
     });
 
-    if (sessionStorage.googleSession && location.pathname !== '/auth/callback')
+    if (location.pathname === '/auth/callback') {
+      setStatus('loading');
+    } else if (localStorage.getItem(SESSION_FLAG_KEY) === '1') {
       refreshAuth();
-    else clearSession();
+    } else {
+      clearSession();
+    }
   }, [refreshAuth, clearSession]);
 
-  const loginWithGoogle = useCallback(() => {
-    window.location.assign(GOOGLE_OAUTH_URL);
+  const loginWithGoogle = useCallback((portal = 'learner', mode = 'signin') => {
+    const url = new URL(GOOGLE_OAUTH_URL, window.location.origin);
+    url.search = new URLSearchParams({ portal, mode }).toString();
+    window.location.assign(url.toString());
   }, []);
+
+  const loginWithCredentials = useCallback(
+    async (credentials) => {
+      const payload = await authApi.loginWithPassword(credentials);
+      return applySession(payload);
+    },
+    [applySession],
+  );
+
+  const signupWithCredentials = useCallback(
+    async (details) => {
+      const payload = await authApi.signupWithPassword(details);
+      return applySession(payload);
+    },
+    [applySession],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -94,11 +125,22 @@ export function AuthProvider({ children }) {
       isAuthenticated: status === 'authenticated' && Boolean(user),
       isLoading: status === 'loading',
       loginWithGoogle,
+      loginWithCredentials,
+      signupWithCredentials,
       logout,
       refreshAuth,
       hasRole,
     }),
-    [user, status, loginWithGoogle, logout, refreshAuth, hasRole],
+    [
+      user,
+      status,
+      loginWithGoogle,
+      loginWithCredentials,
+      signupWithCredentials,
+      logout,
+      refreshAuth,
+      hasRole,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

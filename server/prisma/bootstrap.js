@@ -54,7 +54,7 @@ try {
     if (target.version.includes('TiDB')) {
       const [checks] = await connection.query('SELECT @@tidb_enable_check_constraint AS enabled');
       if (!Number(checks.enabled) && requiredTables.some((statement) => !existing.has(statement.match(/^CREATE TABLE `(\w+)`/)[1]))) {
-        throw new Error('Enable tidb_enable_check_constraint on this cluster before applying the baseline');
+        throw new Error('Enable tidb_enable_check_constraint on this cluster before creating an empty baseline');
       }
     }
     for (const statement of [...schema, ...split(additions)]) {
@@ -65,8 +65,8 @@ try {
     }
     await connection.beginTransaction();
     try {
-      const [tenant] = await connection.query('SELECT id FROM tenants WHERE id = 1 FOR UPDATE');
-      if (!tenant) {
+      const [school] = await connection.query('SELECT id FROM school_settings WHERE id = 1 FOR UPDATE');
+      if (!school) {
         for (const statement of fixtures) await connection.query(statement);
       }
       await connection.commit();

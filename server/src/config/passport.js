@@ -17,12 +17,14 @@ export function configurePassport() {
         clientID: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
         callbackURL: env.GOOGLE_CALLBACK_URL,
+        passReqToCallback: true,
       },
-      async (_accessToken, _refreshToken, profile, done) => {
+      async (req, _accessToken, _refreshToken, profile, done) => {
         try {
-          const user = await authService.resolveGoogleUser(profile);
+          const user = await authService.resolveGoogleUser(profile, req.loginIntent);
           return done(null, user);
         } catch (error) {
+          if (error instanceof ApiError && error.statusCode === 403) return done(null, false);
           return done(error, null);
         }
       }

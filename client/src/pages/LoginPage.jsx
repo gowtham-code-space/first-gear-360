@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import car from '@iconify-icons/lucide/car';
 import layoutDashboard from '@iconify-icons/lucide/layout-dashboard';
@@ -10,20 +10,15 @@ import progress from '@iconify-icons/lucide/chart-no-axes-combined';
 import card from '@iconify-icons/lucide/id-card';
 import arrow from '@iconify-icons/lucide/arrow-right';
 import alertCircle from '@iconify-icons/lucide/circle-alert';
-import { useAuth } from '../hooks/useAuth';
-
-const OTHER_ROLES = [
-  { id: 'Instructor', label: 'Instructor' },
-  { id: 'Receptionist', label: 'Receptionist' },
-  { id: 'Accountant', label: 'Accountant' },
-  { id: 'Mechanic', label: 'Mechanic' },
-];
+import { getRoleHomePath } from '../constants/roles.js';
+import { ROUTES } from '../constants/routes.js';
+import { useAuth } from '../hooks/useAuth.js';
 
 const PORTAL_GROUPS = [
   {
     id: 'owner',
+    backendPortal: 'owner',
     label: 'Owner',
-    role: 'Owner',
     icon: layoutDashboard,
     heading: 'Driving school portal',
     items: [
@@ -46,8 +41,8 @@ const PORTAL_GROUPS = [
   },
   {
     id: 'learners',
+    backendPortal: 'learner',
     label: 'Learners',
-    role: 'Learner',
     icon: bookOpen,
     heading: 'Driving school portal',
     items: [
@@ -70,15 +65,15 @@ const PORTAL_GROUPS = [
   },
   {
     id: 'others',
+    backendPortal: 'other',
     label: 'Others',
-    role: 'Instructor',
     icon: users,
-    heading: 'Driving school portal',
+    heading: 'Staff portal',
     items: [
       {
         icon: calendar,
         title: 'Role-scoped workspace',
-        text: 'Access modules tailored for instructors, staff or mechanics.',
+        text: 'Access modules tailored for instructors, receptionists, mechanics or accountants.',
       },
       {
         icon: progress,
@@ -95,70 +90,83 @@ const PORTAL_GROUPS = [
 ];
 
 export function LoginPage() {
-  const { loginWithGoogle } = useAuth();
+  const { user, isAuthenticated, loginWithGoogle, loginWithCredentials } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const helpDialogRef = useRef(null);
 
-  const [authMode, setAuthMode] = useState('signin');
   const [portalGroup, setPortalGroup] = useState('learners');
-  const [otherRole, setOtherRole] = useState('Instructor');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  if (isAuthenticated) {
+    return <Navigate to={getRoleHomePath(user)} replace />;
+  }
 
   const activeGroup =
     PORTAL_GROUPS.find((group) => group.id === portalGroup) || PORTAL_GROUPS[1];
-  const resolvedRole = portalGroup === 'others' ? otherRole : activeGroup.role;
-  const isSignUp = authMode === 'signup';
 
-  function persistSelection() {
-    sessionStorage.demoRole = resolvedRole;
-    sessionStorage.pendingPortalGroup = portalGroup;
-    sessionStorage.pendingAuthMode = authMode;
+  async function handlePasswordSignIn(event) {
+    event.preventDefault();
+    setError('');
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError('Enter both your email address and password.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const signedInUser = await loginWithCredentials({
+        email: trimmedEmail,
+        password,
+      });
+      navigate(getRoleHomePath(signedInUser), { replace: true });
+    } catch (err) {
+      const message =
+        err?.response?.data?.message ||
+        'Sign-in failed. Check your email and password and try again.';
+      setError(message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
-  function handleGoogleAuth() {
-    persistSelection();
-    loginWithGoogle();
+  function handleGoogleSignIn() {
+    setError('');
+    loginWithGoogle(activeGroup.backendPortal, 'signin');
   }
 
-  function handleExploreDemo() {
-    persistSelection();
-    navigate('/');
-  }
+  const oauthFailed = params.has('error');
 
   return (
-    <div className="min-h-dvh flex flex-col bg-surface text-foreground">
-      {/* Top navigation bar */}
+    <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <header className="border-b border-border bg-surface">
         <nav
           aria-label="Portal navigation"
           className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-3.5"
         >
-          <a
-            href="/"
-            onClick={(e) => {
-              e.preventDefault();
-              handleExploreDemo();
-            }}
-            className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground no-underline"
-            style={{ fontSize: '18px' }}
+          <Link
+            to={ROUTES.LOGIN}
+            className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-foreground no-underline"
           >
-            <Icon icon={car} width={24} className="text-primary" />
+            <Icon icon={car} width={22} className="text-primary" />
             <span>FirstGear 360</span>
-          </a>
+          </Link>
 
-          <div className="flex items-center gap-6">
-            <a
-              href="#about"
-              className="font-medium text-primary no-underline hover:underline"
-              style={{ fontSize: '14px' }}
+          <div className="flex items-center gap-4">
+            <Link
+              to={ROUTES.SIGNUP}
+              className="text-sm font-medium text-primary no-underline hover:underline"
             >
-              About
-            </a>
+              Sign up
+            </Link>
             <button
               type="button"
               onClick={() => helpDialogRef.current?.showModal()}
-              className="px-4 py-2 font-medium text-foreground"
-              style={{ fontSize: '14px' }}
+              className="px-3.5 py-2 text-sm font-medium text-foreground"
             >
               Sign-in help
             </button>
@@ -166,9 +174,7 @@ export function LoginPage() {
         </nav>
       </header>
 
-      {/* Main content */}
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 py-8 md:py-12">
-        {/* Angled purple hero banner */}
         <div className="mx-auto w-full max-w-5xl">
           <div
             className="relative bg-primary px-6 py-7 text-center text-primary-foreground md:py-9"
@@ -208,18 +214,15 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* Two-column body matching reference proportions */}
-        <div className="mx-auto mt-10 grid w-full max-w-5xl grid-cols-1 items-center gap-10 md:grid-cols-[1.2fr_1fr] md:gap-16">
-          {/* Left: Driving school portal card */}
+        <div className="mx-auto mt-10 grid w-full max-w-5xl grid-cols-1 items-start gap-10 md:grid-cols-[1.15fr_1fr] md:gap-14">
           <section
             id="about"
             aria-labelledby="portal-heading"
-            className="rounded-2xl border border-border border-l-4 border-l-primary bg-primary/[0.05] p-8 sm:p-9"
+            className="rounded-xl border border-border border-l-4 border-l-primary bg-surface p-8"
           >
             <h2
               id="portal-heading"
-              className="m-0 font-semibold tracking-tight text-primary"
-              style={{ fontSize: '20px' }}
+              className="m-0 text-xl font-semibold tracking-tight text-primary"
             >
               {activeGroup.heading}
             </h2>
@@ -233,16 +236,10 @@ export function LoginPage() {
                     className="mt-0.5 shrink-0 text-primary"
                   />
                   <div>
-                    <strong
-                      className="block font-semibold text-foreground"
-                      style={{ fontSize: '15px' }}
-                    >
+                    <strong className="block text-sm font-semibold text-foreground">
                       {item.title}
                     </strong>
-                    <p
-                      className="mt-1 mb-0 leading-snug text-muted-foreground"
-                      style={{ fontSize: '14px' }}
-                    >
+                    <p className="mt-1 mb-0 text-sm leading-snug text-muted-foreground">
                       {item.text}
                     </p>
                   </div>
@@ -251,84 +248,33 @@ export function LoginPage() {
             </div>
           </section>
 
-          {/* Right: Sign in / Sign up with Owner / Learners / Others */}
-          <section aria-labelledby="auth-heading" className="w-full">
+          <section
+            aria-labelledby="auth-heading"
+            className="w-full rounded-xl border border-border bg-surface p-6 sm:p-7"
+          >
             <div className="flex items-baseline justify-between gap-4">
               <h2
                 id="auth-heading"
-                className="m-0 font-semibold tracking-tight text-foreground"
-                style={{ fontSize: '20px' }}
+                className="m-0 text-xl font-semibold tracking-tight text-foreground"
               >
-                {isSignUp ? 'Sign up' : 'Sign in'}
+                Sign in
               </h2>
-              <div
-                role="tablist"
-                aria-label="Authentication mode"
-                className="flex gap-4 text-sm"
+              <Link
+                to={ROUTES.SIGNUP}
+                className="text-sm font-medium text-primary no-underline hover:underline"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === 'signin'}
-                  onClick={() => setAuthMode('signin')}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    borderBottom:
-                      authMode === 'signin'
-                        ? '2px solid var(--color-primary)'
-                        : '2px solid transparent',
-                    borderRadius: 0,
-                    minHeight: 'auto',
-                    padding: '4px 2px',
-                    color:
-                      authMode === 'signin'
-                        ? 'var(--color-primary)'
-                        : 'var(--color-muted-foreground)',
-                  }}
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === 'signup'}
-                  onClick={() => setAuthMode('signup')}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    borderBottom:
-                      authMode === 'signup'
-                        ? '2px solid var(--color-primary)'
-                        : '2px solid transparent',
-                    borderRadius: 0,
-                    minHeight: 'auto',
-                    padding: '4px 2px',
-                    color:
-                      authMode === 'signup'
-                        ? 'var(--color-primary)'
-                        : 'var(--color-muted-foreground)',
-                  }}
-                >
-                  Sign up
-                </button>
-              </div>
+                Create account
+              </Link>
             </div>
 
-            <p
-              className="mt-2 leading-relaxed text-muted-foreground"
-              style={{ fontSize: '14px' }}
-            >
-              {isSignUp
-                ? 'Choose your role and register with your Google account.'
-                : 'Use the Google account you registered with FirstGear Driving School.'}
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Enter your school credentials or sign in with your registered Google account.
             </p>
 
-            {/* Owner / Learners / Others selector */}
             <div
               role="radiogroup"
-              aria-label="Account type"
-              className="mt-4 grid grid-cols-3 gap-2.5"
+              aria-label="Account type for Google sign-in"
+              className="mt-4 grid grid-cols-3 gap-2"
             >
               {PORTAL_GROUPS.map((group) => {
                 const selected = portalGroup === group.id;
@@ -339,14 +285,14 @@ export function LoginPage() {
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setPortalGroup(group.id)}
-                    className={`${selected ? 'selected' : ''} gap-2 px-3 py-2.5 text-sm`}
+                    className={`${selected ? 'selected' : ''} gap-1.5 px-2.5 py-2 text-sm`}
                     style={
                       selected
                         ? { borderColor: 'var(--color-primary)', borderWidth: '2px' }
                         : undefined
                     }
                   >
-                    <Icon icon={group.icon} width={17} />
+                    <Icon icon={group.icon} width={16} />
                     <span>{group.label}</span>
                   </button>
                 );
@@ -354,54 +300,74 @@ export function LoginPage() {
             </div>
 
             {portalGroup === 'others' ? (
-              <div className="mt-3">
-                <label htmlFor="other-role-select" className="sr-only">
-                  Select staff role
-                </label>
-                <select
-                  id="other-role-select"
-                  value={otherRole}
-                  onChange={(e) => setOtherRole(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-base text-foreground"
-                >
-                  {OTHER_ROLES.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <p className="mt-2.5 mb-0 text-xs text-muted-foreground">
+                Staff roles (Instructor, Receptionist, Accountant, Mechanic) sign in here and open their assigned workspace automatically.
+              </p>
             ) : null}
 
-            {params.has('error') ? (
+            {(error || oauthFailed) ? (
               <div
                 role="alert"
                 className="mt-4 flex items-start gap-2 rounded-md border border-error/30 bg-error/10 px-3.5 py-2.5 text-sm text-error"
               >
                 <Icon icon={alertCircle} width={17} className="mt-0.5 shrink-0" />
-                <span>Google sign-in failed. Please try again.</span>
+                <span>
+                  {error ||
+                    'Google sign-in failed. Choose the matching account type or complete Sign up first.'}
+                </span>
               </div>
             ) : null}
 
-            {/* Primary Google Auth CTA using .primary so it is always solid purple */}
-            <button
-              type="button"
-              onClick={handleGoogleAuth}
-              className="primary mt-5 min-h-[46px] w-full font-medium"
-              style={{ fontSize: '15px' }}
-            >
-              <span>
-                {isSignUp
-                  ? `Sign up with Google (${resolvedRole})`
-                  : `Continue with Google (${resolvedRole})`}
-              </span>
-              <Icon icon={arrow} width={17} />
-            </button>
+            <form onSubmit={handlePasswordSignIn} className="mt-4 space-y-3.5" noValidate>
+              <div>
+                <label
+                  htmlFor="login-email"
+                  className="mb-1.5 block text-sm font-medium text-foreground"
+                >
+                  Email
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full"
+                />
+              </div>
 
-            <div
-              className="my-4 flex items-center gap-3 text-muted-foreground"
-              style={{ fontSize: '13px' }}
-            >
+              <div>
+                <label
+                  htmlFor="login-password"
+                  className="mb-1.5 block text-sm font-medium text-foreground"
+                >
+                  Password
+                </label>
+                <input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="w-full"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="primary min-h-[44px] w-full font-medium"
+              >
+                <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
+                <Icon icon={arrow} width={16} />
+              </button>
+            </form>
+
+            <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
               <span className="h-px flex-1 bg-border" />
               <span>or</span>
               <span className="h-px flex-1 bg-border" />
@@ -409,25 +375,27 @@ export function LoginPage() {
 
             <button
               type="button"
-              onClick={handleExploreDemo}
-              className="min-h-[46px] w-full font-medium text-primary"
-              style={{ fontSize: '15px' }}
+              onClick={handleGoogleSignIn}
+              className="min-h-[44px] w-full font-medium text-foreground"
             >
-              Explore demo
+              <span>Continue with Google ({activeGroup.label})</span>
+              <Icon icon={arrow} width={16} />
             </button>
 
-            <p
-              className="mt-3 text-center text-muted-foreground"
-              style={{ fontSize: '13px' }}
-            >
-              Try the portal with sample records.
+            <p className="mt-4 mb-0 text-center text-sm text-muted-foreground">
+              New Owner or Learner?{' '}
+              <Link
+                to={ROUTES.SIGNUP}
+                className="font-medium text-primary no-underline hover:underline"
+              >
+                Sign up
+              </Link>
             </p>
           </section>
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border bg-background px-6 py-4 text-sm text-muted-foreground">
+      <footer className="border-t border-border bg-surface px-6 py-4 text-sm text-muted-foreground">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <span>FirstGear Driving School</span>
           <a href="#about" className="text-primary no-underline hover:underline">
@@ -436,7 +404,6 @@ export function LoginPage() {
         </div>
       </footer>
 
-      {/* Sign-in help modal */}
       <dialog
         ref={helpDialogRef}
         aria-labelledby="help-title"
@@ -445,16 +412,19 @@ export function LoginPage() {
         <h2 id="help-title" className="m-0 text-xl font-semibold">
           Sign-in help
         </h2>
-        <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-          Choose <strong className="text-foreground">Owner</strong>,{' '}
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          Sign in with your email and password, or choose{' '}
+          <strong className="text-foreground">Owner</strong>,{' '}
           <strong className="text-foreground">Learners</strong>, or{' '}
-          <strong className="text-foreground">Others</strong>, then select{' '}
-          <strong className="text-foreground">Continue with Google</strong> and
-          pick your school-registered Google account.
+          <strong className="text-foreground">Others</strong> and select{' '}
+          <strong className="text-foreground">Continue with Google</strong>.
         </p>
-        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
-          For a preview without an account, choose{' '}
-          <strong className="text-foreground">Explore demo</strong>.
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          New Owner and Learner accounts should register on the{' '}
+          <Link to={ROUTES.SIGNUP} className="text-primary underline">
+            Sign up
+          </Link>{' '}
+          page first.
         </p>
         <div className="mt-5 flex justify-end">
           <button

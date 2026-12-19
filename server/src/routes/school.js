@@ -11,7 +11,7 @@ import { registerReporting } from '../feature/reporting/reporting.routes.js';
 import { registerScheduling } from '../feature/scheduling/scheduling.routes.js';
 import { authenticate } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimiter.js';
-import { loadMembership, requirePermission } from '../middleware/tenant.js';
+import { loadMembership, requirePermission } from '../middleware/membership.js';
 import { validate } from '../middleware/validate.js';
 import { browseController, createController, editController } from '../shared/school/school.controller.js';
 import { params, query } from '../shared/school/school.validation.js';
@@ -20,7 +20,7 @@ export function createSchoolApiRouter() {
   const router = Router();
   const searchLimiter = createRateLimiter({
     max: env.SEARCH_RATE_LIMIT_MAX,
-    keyGenerator: (req) => `${req.membership.tenantId}:${req.membership.userId}`,
+    keyGenerator: (req) => String(req.membership.userId),
   });
   const limitSearch = (req, res, next) => Object.hasOwn(req.query, 'q') ? searchLimiter(req, res, next) : next();
   const browse = (path, permission, resource) => {

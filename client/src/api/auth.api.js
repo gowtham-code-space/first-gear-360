@@ -1,6 +1,16 @@
 import { apiClient, refreshAccessTokenSingleFlight } from './axios.js';
 
 export const authApi = {
+  async loginWithPassword(credentials) {
+    const response = await apiClient.post('/auth/login', credentials);
+    return response.data?.data;
+  },
+
+  async signupWithPassword(payload) {
+    const response = await apiClient.post('/auth/signup', payload);
+    return response.data?.data;
+  },
+
   refreshSession() {
     return refreshAccessTokenSingleFlight();
   },

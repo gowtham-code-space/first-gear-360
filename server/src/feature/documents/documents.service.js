@@ -25,12 +25,12 @@ export async function uploadLearnerFile(db, actor, enrollmentId, metadata, media
   if (!actor.permissions.has('admissions.manage') && !await findOwnedEnrollment(db, actor, enrollmentId)) {
     throw ApiError.notFound('Enrolment not found');
   }
-  const enrollment = await requireRow(db, 'enrollments', actor.tenantId, enrollmentId, true);
+  const enrollment = await requireRow(db, 'enrollments', enrollmentId, true);
   const id = await insert(db, 'learner_documents', {
-    tenant_id: actor.tenantId, learner_id: enrollment.learner_id, enrollment_id: enrollmentId,
+    learner_id: enrollment.learner_id, enrollment_id: enrollmentId,
     ...metadata, storage_key: `private/${randomUUID()}`, mime_type: mediaType, uploaded_by: actor.userId,
   });
-  await storeLearnerFile(db, actor.tenantId, id, metadata.file_name, mediaType, bytes);
+  await storeLearnerFile(db, id, metadata.file_name, mediaType, bytes);
   await audit(db, actor, 'learner_documents', id, 'create');
   return { id };
 }
@@ -38,11 +38,11 @@ export async function uploadLearnerFile(db, actor, enrollmentId, metadata, media
 export async function uploadVehicleFile(db, actor, vehicleId, metadata, mediaType, bytes) {
   const { file_name, ...details } = metadata;
   validateDocumentType(mediaType, file_name, bytes);
-  await requireRow(db, 'vehicles', actor.tenantId, vehicleId);
+  await requireRow(db, 'vehicles', vehicleId);
   const id = await insert(db, 'vehicle_documents', {
-    tenant_id: actor.tenantId, vehicle_id: vehicleId, ...details, storage_key: `private/${randomUUID()}`,
+    vehicle_id: vehicleId, ...details, storage_key: `private/${randomUUID()}`,
   });
-  await storeVehicleFile(db, actor.tenantId, id, file_name, mediaType, bytes);
+  await storeVehicleFile(db, id, file_name, mediaType, bytes);
   await audit(db, actor, 'vehicle_documents', id, 'create');
   return { id };
 }
@@ -54,7 +54,7 @@ export async function getLearnerFile(actor, documentId, db = prisma) {
 }
 
 export async function getVehicleFile(actor, documentId) {
-  const file = await findVehicleFile(prisma, actor.tenantId, documentId);
+  const file = await findVehicleFile(prisma, documentId);
   if (!file) throw ApiError.notFound('Document file not found');
   return file;
 }
