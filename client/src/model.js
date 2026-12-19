@@ -62,7 +62,7 @@ export const roles = {
   Receptionist:
     'Enquiries Trials Learners Courses Enrollments Lessons Licences RTO Invoices Payments Feedback',
   Learner:
-    'Learners Courses Enrollments Lessons Progress Practice Attempts Licences RTO Invoices Payments Feedback',
+    'Courses Lessons Practice Attempts Licences Invoices Payments Feedback',
   Instructor: 'Lessons Learners Progress Maintenance Feedback Instructors',
   Parent: 'Lessons Progress Invoices Payments',
   Mechanic: 'Vehicles Maintenance',

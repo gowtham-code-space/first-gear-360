@@ -170,7 +170,11 @@ export function Insights({ d, role, show, go, reports }) {
       {rows.length > 0 && (
         <RecordTable
           title={title}
-          columns={summaryColumns(k, title)}
+          columns={
+            role === 'Learner' && k === 'Lessons'
+              ? ['time', 'learningType', 'status']
+              : summaryColumns(k, title)
+          }
           rows={rows.slice(0, 5).map((x) => expand(d, k, x))}
           onOpen={(x) =>
             show(
@@ -206,7 +210,9 @@ export function Insights({ d, role, show, go, reports }) {
               {queue('Today’s lessons', 'Lessons', today)}
               {role === 'Receptionist'
                 ? queue('Recent leads', 'Enquiries', d.Enquiries)
-                : queue('Assessments', 'Progress', d.Progress)}
+                : role === 'Learner'
+                  ? queue('Licence status', 'Licences', d.Licences)
+                  : queue('Assessments', 'Progress', d.Progress)}
             </>
           )}
         </div>

@@ -17,7 +17,12 @@ export function expand(d, k, x) {
         : dates.expiry <= day(30)
           ? 'Expires soon'
           : '');
-    return { ...x, ...dates, warning };
+    return {
+      ...x,
+      ...dates,
+      warning,
+      verified: find(d.Learners, x.learner).verified || '',
+    };
   }
   if (k === 'Courses')
     return {
@@ -30,6 +35,8 @@ export function expand(d, k, x) {
     return {
       ...x,
       course: course(d, x).name,
+      learningType:
+        x.learningType || (course(d, x).type === 'Scooter' ? 'Bike' : 'Car'),
       end: clock(minutes(x.time) + Number(course(d, x).minutes)),
     };
   if (k === 'Instructors')
@@ -156,6 +163,10 @@ export const heading = (k, f) =>
     end: 'End',
     rate: 'Hourly rate',
     passing: 'Pass mark',
+    learningType: 'Learning Type',
+    reference: 'Licence reference',
+    issued: 'Issue date',
+    expiry: 'Expiry date',
   })[f] || label(f);
 export function RecordTable({ title, columns, rows, onOpen, sort, order }) {
   return (

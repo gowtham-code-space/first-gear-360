@@ -22,6 +22,7 @@ export const label = (f) =>
     school: 'School cancellation',
     methods: 'Methods separated by |',
     time: 'Start time',
+    learningType: 'Learning Type',
   })[f] || f.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase());
 export function Modal({ title, close, children }) {
   const ref = useRef();
@@ -61,6 +62,13 @@ export function Editor({ d, visible, k, row, submit, role }) {
     booking = lesson || k === 'Trials';
   const [step, setStep] = useState(0),
     [error, err] = useState('');
+  const learnerBooking = role === 'Learner' && lesson;
+  const slots = booking
+    ? list(
+        Math.max(0, Math.floor((minutes(s.closes) - minutes(s.opens)) / 15)),
+        (i) => clock(minutes(s.opens) + 15 * i),
+      )
+    : [];
   const options = {
     status: statuses[k] || 'Active|Inactive',
     verified: 'No|Yes',
@@ -74,6 +82,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
     method: s.methods,
     plan: 'Installments|Full payment',
     kind: 'Practical|Theory|Simulator',
+    learningType: 'Car + Bike|Car|Bike',
     attendance: 'Pending|Present|Absent',
     severity: 'High|Medium|Low',
     role: Object.keys(roles),
@@ -97,6 +106,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
     ? steps.join(' ').split(' ')
     : fields[k]
         .split(' ')
+        .map((f) => (learnerBooking && f === 'vehicle' ? 'learningType' : f))
         .concat(lesson && role !== 'Learner' ? ['school'] : []);
   const optional =
     'notes remarks leave retest gst issued files extra bonus government'
@@ -121,26 +131,55 @@ export function Editor({ d, visible, k, row, submit, role }) {
             ? 'number'
             : 'text';
   }
-  const [r, set] = useState(() => ({
-    ...Object.fromEntries(
-      keys.map((f) => [
-        f,
-        optional.includes(f)
-          ? ''
-          : (choices(f)?.[0] ??
-            {
-              date: day(),
-              month: day().slice(0, 7),
-              time: '07:00',
-              quantity: 1,
-              due: day(14),
-              initial: 0,
-            }[f] ??
-            ''),
-      ]),
-    ),
-    ...row,
-  }));
+  const [r, set] = useState(() => {
+    const base = {
+      ...Object.fromEntries(
+        keys.map((f) => [
+          f,
+          optional.includes(f)
+            ? ''
+            : (choices(f)?.[0] ??
+              {
+                date: day(),
+                month: day().slice(0, 7),
+                time: '07:00',
+                quantity: 1,
+                due: day(14),
+                initial: 0,
+              }[f] ??
+              ''),
+        ]),
+      ),
+      ...row,
+    };
+    if (lesson && !row.id && !row.vehicle && base.learner) {
+      const learnerRecord = find(d.Learners, base.learner);
+      const courseType = course(d, learnerRecord).type;
+      const matchingVehicle =
+        d.Vehicles.find(
+          (x) =>
+            x.type === courseType &&
+            ['Available', 'Assigned'].includes(x.status),
+        ) || d.Vehicles.find((x) => x.type === courseType);
+      if (matchingVehicle) base.vehicle = matchingVehicle.name;
+      if (!row.instructor && learnerRecord.instructor)
+        base.instructor = learnerRecord.instructor;
+      if (!row.pickup && learnerRecord.pickup)
+        base.pickup = learnerRecord.pickup;
+    }
+    if (learnerBooking && !base.learningType && base.learner) {
+      const learnerRecord = find(d.Learners, base.learner);
+      base.learningType =
+        course(d, learnerRecord).type === 'Scooter' ? 'Bike' : 'Car';
+    }
+    if (learnerBooking && slots.length && conflict(d, base, false)) {
+      const firstOpen = slots.find(
+        (t) => !conflict(d, { ...base, time: t }, false),
+      );
+      if (firstOpen) base.time = firstOpen;
+    }
+    return base;
+  });
   const update = (f, v) => {
     const next = { ...r, [f]: v };
     if (f === 'course' && wizard && r.plan === 'Full payment')
@@ -171,15 +210,19 @@ export function Editor({ d, visible, k, row, submit, role }) {
         quantity: 1,
         gst: s.gst,
       }).total;
+    if (
+      learnerBooking &&
+      ['date', 'learningType', 'instructor', 'woman'].includes(f) &&
+      conflict(d, next, false)
+    ) {
+      const firstOpen = slots.find(
+        (t) => !conflict(d, { ...next, time: t }, false),
+      );
+      if (firstOpen) next.time = firstOpen;
+    }
     set(next);
     err('');
   };
-  const slots = booking
-    ? list(
-        Math.max(0, Math.floor((minutes(s.closes) - minutes(s.opens)) / 15)),
-        (i) => clock(minutes(s.opens) + 15 * i),
-      )
-    : [];
   return (
     <form
       onSubmit={(e) => {
@@ -212,7 +255,11 @@ export function Editor({ d, visible, k, row, submit, role }) {
       )}
       <div className="form">
         {(wizard ? steps[step].split(' ') : keys).map((f) => {
-          if (role === 'Learner' && lesson && f === 'attendance') return null;
+          if (
+            learnerBooking &&
+            ['attendance', 'vehicle', 'time'].includes(f)
+          )
+            return null;
           const props = {
             value: r[f] ?? '',
             required: !optional.includes(f),
@@ -356,26 +403,54 @@ export function Editor({ d, visible, k, row, submit, role }) {
             {clock(minutes(r.time) + Number(course(d, r).minutes))}{' '}
             {lesson && ' · ' + credits(d, r.learner).available + ' unreserved'}
           </p>
-          <details open>
-            <summary>Time slots · unavailable times disabled</summary>
-            <div className="slots">
-              {slots.map((time) => {
-                const reason = conflict(d, { ...r, time }, !lesson);
-                return (
-                  <button
-                    key={time}
-                    type="button"
-                    title={reason}
-                    disabled={!!reason}
-                    className={r.time === time ? 'selected' : ''}
-                    onClick={() => update('time', time)}
-                  >
-                    {time}
-                  </button>
-                );
-              })}
+          {learnerBooking ? (
+            <div className="form">
+              <label>
+                Available Time Slots *
+                <select
+                  value={r.time ?? ''}
+                  required
+                  onChange={(e) => update('time', e.target.value)}
+                >
+                  {slots.every((time) => conflict(d, { ...r, time }, false)) && (
+                    <option value="" disabled>
+                      No available time slots
+                    </option>
+                  )}
+                  {slots.map((time) => {
+                    const reason = conflict(d, { ...r, time }, false);
+                    return (
+                      <option key={time} value={time} disabled={!!reason}>
+                        {time}
+                        {reason ? ' · ' + reason : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
             </div>
-          </details>
+          ) : (
+            <details open>
+              <summary>Time slots · unavailable times disabled</summary>
+              <div className="slots">
+                {slots.map((time) => {
+                  const reason = conflict(d, { ...r, time }, !lesson);
+                  return (
+                    <button
+                      key={time}
+                      type="button"
+                      title={reason}
+                      disabled={!!reason}
+                      className={r.time === time ? 'selected' : ''}
+                      onClick={() => update('time', time)}
+                    >
+                      {time}
+                    </button>
+                  );
+                })}
+              </div>
+            </details>
+          )}
           {conflict(d, r, !lesson) && <p>{conflict(d, r, !lesson)}</p>}
         </>
       )}

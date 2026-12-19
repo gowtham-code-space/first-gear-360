@@ -33,12 +33,29 @@ export function Records({ d, k, show, edit, can, role }) {
           });
       return sort.startsWith('-') ? -delta : delta;
     });
+  const learnerLessons = role === 'Learner' && k === 'Lessons';
+  const learnerLicences = role === 'Learner' && k === 'Licences';
   const views = ['Lessons', 'Trials'].includes(k)
-    ? ['Day', 'Week', 'Month', 'Instructor', 'Vehicle', 'Learner', 'Table']
-    : ['Enquiries', 'Licences'].includes(k)
+    ? learnerLessons
+      ? ['Day', 'Week', 'Month', 'Instructor', 'Learning Type', 'Table']
+      : ['Day', 'Week', 'Month', 'Instructor', 'Vehicle', 'Learner', 'Table']
+    : k === 'Enquiries' || (k === 'Licences' && !learnerLicences)
       ? ['Table', 'Pipeline']
       : ['Table'];
-  const cols = columnsFor(k);
+  const cols = learnerLessons
+    ? columnsFor(k).map((c) => (c === 'vehicle' ? 'learningType' : c))
+    : learnerLicences
+      ? [
+          'reference',
+          'issued',
+          'eligible',
+          'expiry',
+          'verified',
+          'status',
+          'remarks',
+          'warning',
+        ]
+      : columnsFor(k);
   function csv() {
     const url = URL.createObjectURL(
       new Blob(
@@ -77,19 +94,23 @@ export function Records({ d, k, show, edit, can, role }) {
   const group =
     view === 'Pipeline'
       ? 'status'
-      : size === 1 && view !== 'Day'
-        ? view.toLowerCase()
-        : 'date';
+      : view === 'Learning Type'
+        ? 'learningType'
+        : size === 1 && view !== 'Day'
+          ? view.toLowerCase()
+          : 'date';
   const buckets =
     group === 'date'
       ? list(size, (i) => day(i, start))
       : group === 'status'
         ? statuses[k]?.split('|') || []
-        : [
-            ...new Set(
-              rows.filter((x) => x.date === date).map((x) => x[group]),
-            ),
-          ];
+        : group === 'learningType'
+          ? ['Car + Bike', 'Car', 'Bike']
+          : [
+              ...new Set(
+                rows.filter((x) => x.date === date).map((x) => x[group]),
+              ),
+            ];
   const today = day();
   const offset = page * 12 >= rows.length ? 0 : page * 12;
   return (
@@ -107,78 +128,102 @@ export function Records({ d, k, show, edit, can, role }) {
             </button>
           ))}
       </div>
-      <div className="tools record-tools">
-        <input
-          placeholder={'Search ' + k.toLowerCase()}
-          aria-label="Search records"
-          value={query}
-          onChange={(e) => {
-            q(e.target.value);
-            p(0);
-          }}
-        />
-        {['status', 'course', 'vehicle', 'instructor']
-          .filter((f) => all.some((x) => x[f]))
-          .map((f) => (
-            <select
-              aria-label={label(f)}
-              value={filters[f] || ''}
-              className={filters[f] ? 'selected' : ''}
-              key={f}
-              onChange={(e) => {
-                set({ ...filters, [f]: e.target.value });
+      {!learnerLicences && (
+        <div className="tools record-tools">
+          <input
+            placeholder={'Search ' + k.toLowerCase()}
+            aria-label="Search records"
+            value={query}
+            onChange={(e) => {
+              q(e.target.value);
+              p(0);
+            }}
+          />
+          {[
+            'status',
+            'course',
+            learnerLessons ? 'learningType' : 'vehicle',
+            'instructor',
+          ]
+            .filter((f) => all.some((x) => x[f]))
+            .map((f) => {
+              const opts =
+                f === 'learningType'
+                  ? ['Car + Bike', 'Car', 'Bike']
+                  : [...new Set(all.map((x) => x[f]).filter(Boolean))];
+              return (
+                <select
+                  aria-label={f === 'learningType' ? 'Learning Type' : label(f)}
+                  value={filters[f] || ''}
+                  className={filters[f] ? 'selected' : ''}
+                  key={f}
+                  onChange={(e) => {
+                    set({ ...filters, [f]: e.target.value });
+                    p(0);
+                  }}
+                >
+                  <option value="">
+                    {f === 'learningType'
+                      ? 'All Learning Types'
+                      : 'All · ' + label(f)}
+                  </option>
+                  {opts.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              );
+            })}
+          {(query ||
+            Object.values(filters).some(Boolean) ||
+            range !== 'All dates') && (
+            <button
+              onClick={() => {
+                q('');
+                set({});
+                choose('All dates');
                 p(0);
               }}
             >
-              <option value="">All · {label(f)}</option>
-              {[...new Set(all.map((x) => x[f]).filter(Boolean))].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          ))}
-        {(query || Object.values(filters).some(Boolean) || range !== 'All dates') && (
-          <button
-            onClick={() => {
-              q('');
-              set({});
-              choose('All dates');
-              p(0);
-            }}
-          >
-            Clear filters
-          </button>
-        )}
-        {view === 'Table' ? (
-          <>
-            {fields[k].includes('date') && (
-              <Range {...{ value: range, set: choose, custom, change }} />
-            )}
-            <div className="record-actions">
-              <button onClick={csv}>Export CSV</button>
-              <button onClick={() => print()}>Print</button>
-            </div>
-          </>
-        ) : (
-          view !== 'Pipeline' && (
+              Clear filters
+            </button>
+          )}
+          {view === 'Table' ? (
             <>
-              <button
-                aria-label="Previous period"
-                onClick={() => move(day(view === 'Month' ? -1 : -size, start))}
-              >
-                ←
-              </button>
-              <input
-                type="date"
-                aria-label="Calendar date"
-                value={date}
-                onChange={(e) => e.target.value && move(e.target.value)}
-              />
-              <button aria-label="Next period" onClick={() => move(day(size, start))}>→</button>
-              <button onClick={() => move(day())}>Today</button>
+              {fields[k].includes('date') && (
+                <Range {...{ value: range, set: choose, custom, change }} />
+              )}
+              <div className="record-actions">
+                <button onClick={csv}>Export CSV</button>
+                <button onClick={() => print()}>Print</button>
+              </div>
             </>
-          )
-        )}
-      </div>
+          ) : (
+            view !== 'Pipeline' && (
+              <>
+                <button
+                  aria-label="Previous period"
+                  onClick={() => move(day(view === 'Month' ? -1 : -size, start))}
+                >
+                  ←
+                </button>
+                <input
+                  type="date"
+                  aria-label="Calendar date"
+                  value={date}
+                  onChange={(e) => e.target.value && move(e.target.value)}
+                />
+                <button
+                  aria-label="Next period"
+                  onClick={() => move(day(size, start))}
+                >
+                  →
+                </button>
+                <button onClick={() => move(day())}>Today</button>
+              </>
+            )
+          )}
+        </div>
+      )}
       {view === 'Table' ? (
         <>
           <RecordTable
@@ -247,6 +292,7 @@ export function Records({ d, k, show, edit, can, role }) {
                 <BookingList
                   key={view + date}
                   compact={k === 'Lessons'}
+                  learnerView={learnerLessons}
                   items={items.sort((a, b) => a.time?.localeCompare(b.time))}
                   onOpen={(x) => show(k, d[k].find((y) => y.id === x.id))}
                 />
@@ -267,7 +313,7 @@ export function Records({ d, k, show, edit, can, role }) {
 
 const previewSize = 3;
 
-function BookingList({ items, compact, onOpen }) {
+function BookingList({ items, compact, learnerView, onOpen }) {
   const [expanded, setExpanded] = useState(false);
   const remaining = compact ? items.length - previewSize : 0;
   const visible =
@@ -281,7 +327,8 @@ function BookingList({ items, compact, onOpen }) {
             {x.name || x.learner}
           </strong>
           <small>
-            {x.instructor || x.course} · {x.vehicle || x.phone}
+            {x.instructor || x.course} ·{' '}
+            {learnerView ? x.learningType : x.vehicle || x.phone}
           </small>
           <Badge value={x.status} />
         </button>

@@ -257,7 +257,7 @@ export default function School() {
           ? ['Owner', 'Receptionist', 'Learner'].includes(role)
           : permit(t),
       ),
-      'History',
+      ...(role === 'Learner' && k === 'Licences' ? [] : ['History']),
     ];
     const rows = d[tab]?.filter((y) =>
       k === 'Invoices'
@@ -281,6 +281,10 @@ export default function School() {
       ...(!['Owner', 'Receptionist', 'Learner'].includes(role)
         ? ['signature', 'emergency', 'birth', 'address', 'email']
         : []),
+      ...(role === 'Learner' && k === 'Licences'
+        ? ['id', 'learner', 'staff']
+        : []),
+      ...(role === 'Learner' && k === 'Lessons' ? ['vehicle'] : []),
     ];
     return (
       <>
