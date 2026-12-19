@@ -17,7 +17,6 @@ const OTHER_ROLES = [
   { id: 'Receptionist', label: 'Receptionist' },
   { id: 'Accountant', label: 'Accountant' },
   { id: 'Mechanic', label: 'Mechanic' },
-  { id: 'Parent', label: 'Parent / Guardian' },
 ];
 
 const PORTAL_GROUPS = [
@@ -79,7 +78,7 @@ const PORTAL_GROUPS = [
       {
         icon: calendar,
         title: 'Role-scoped workspace',
-        text: 'Access modules tailored for instructors, staff, mechanics or parents.',
+        text: 'Access modules tailored for instructors, staff or mechanics.',
       },
       {
         icon: progress,
@@ -357,7 +356,7 @@ export function LoginPage() {
             {portalGroup === 'others' ? (
               <div className="mt-3">
                 <label htmlFor="other-role-select" className="sr-only">
-                  Select staff or guardian role
+                  Select staff role
                 </label>
                 <select
                   id="other-role-select"
@@ -430,7 +429,7 @@ export function LoginPage() {
       {/* Footer */}
       <footer className="border-t border-border bg-background px-6 py-4 text-sm text-muted-foreground">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <span>FirstGear Driving School · Pune</span>
+          <span>FirstGear Driving School</span>
           <a href="#about" className="text-primary no-underline hover:underline">
             About the portal
           </a>

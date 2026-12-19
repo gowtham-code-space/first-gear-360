@@ -4,7 +4,7 @@ A unified full-stack platform built for the **Odoo Hackathon** to replace WhatsA
 
 ---
 
-## Problem Statement: FirstGear Driving School (Pune)
+## Problem Statement: FirstGear Driving School
 
 FirstGear trains **~120 new learners a month** with **12 dual-control cars**, **6 scooters**, and **10 instructors** across four courses:
 

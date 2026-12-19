@@ -64,7 +64,6 @@ export const roles = {
   Learner:
     'Courses Lessons Practice Attempts Licences Invoices Payments Feedback',
   Instructor: 'Lessons Learners Progress Maintenance Feedback Instructors',
-  Parent: 'Lessons Progress Invoices Payments',
   Mechanic: 'Vehicles',
   Accountant: 'Invoices Payments Payroll Expenses Reports',
 };
@@ -124,7 +123,7 @@ export function seed() {
   add(
     'Settings',
     'FirstGear Driving School',
-    'Baner, Pune',
+    'Baner',
     '06:00',
     '20:00',
     3,
@@ -230,7 +229,7 @@ export function seed() {
       'Active',
       '1999-04-12',
       'student' + i + '@example.com',
-      'Baner, Pune',
+      'Baner',
       phone(500 + i),
       'Morning',
       'Baner',

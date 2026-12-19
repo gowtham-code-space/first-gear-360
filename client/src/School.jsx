@@ -77,7 +77,7 @@ function load() {
 }
 function scope(data, role) {
   const d = { ...data };
-  if (['Learner', 'Parent'].includes(role)) {
+  if (role === 'Learner') {
     for (const k of Object.keys(fields))
       if (fields[k].includes('learner'))
         d[k] = data[k].filter((x) => x.learner === learner);
@@ -742,7 +742,7 @@ export default function School() {
         </header>
         <main key={role + module}>
           <small>
-            {data.Settings[0].name} / Pune / {role}
+            {data.Settings[0].name} / {role}
             {Object.entries(groups).map(([group, links]) =>
               links.includes(module) ? ' / ' + group : null,
             )}
@@ -914,7 +914,7 @@ export default function School() {
                   Mark all as read
                 </button>
               )}
-              {['Learner', 'Parent'].includes(role) &&
+              {role === 'Learner' &&
                 ['Lessons', 'Progress'].includes(module) && (
                   <LessonCredits values={credits(data, learner)} />
                 )}
