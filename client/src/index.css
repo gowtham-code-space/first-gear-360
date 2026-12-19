@@ -1091,3 +1091,12 @@ article[role=status] { margin-top: 12px; text-align: center; color: var(--quiet)
   .scroll { max-height: none; }
   .scroll th, dialog > .row:first-child { position: static; }
 }
+.board .more-lessons {
+  color: var(--accent);
+  text-align: center;
+  border-color: transparent;
+  background: transparent;
+}
+.board .more-lessons:hover {
+  background: var(--white);
+}
