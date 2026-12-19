@@ -217,32 +217,25 @@ export function Records({ d, k, show, edit, can, role }) {
                     })
                   : b}
               </h3>
-              {rows
-                .filter(
-                  (x) =>
-                    x[group] === b &&
-                    (group === 'date' || group === 'status' || x.date === date),
-                )
-                .sort((a, b) => a.time?.localeCompare(b.time))
-                .map((x) => (
-                  <button
-                    key={x.id}
-                    onClick={() =>
-                      show(
-                        k,
-                        d[k].find((y) => y.id === x.id),
-                      )
-                    }
-                  >
-                    <strong>
-                      {x.time} {x.name || x.learner}
-                    </strong>
-                    <small>
-                      {x.instructor || x.course} · {x.vehicle || x.phone}
-                    </small>
-                    <Badge value={x.status} />
-                  </button>
-                ))}
+              <BookingList
+                key={view + date}
+                compact={k === 'Lessons'}
+                items={rows
+                  .filter(
+                    (x) =>
+                      x[group] === b &&
+                      (group === 'date' ||
+                        group === 'status' ||
+                        x.date === date),
+                  )
+                  .sort((a, b) => a.time?.localeCompare(b.time))}
+                onOpen={(x) =>
+                  show(
+                    k,
+                    d[k].find((y) => y.id === x.id),
+                  )
+                }
+              />
               {group === 'date' && can(k) && role !== 'Instructor' && (
                 <button onClick={() => edit(k, { date: b })}>+ Book</button>
               )}
@@ -252,6 +245,40 @@ export function Records({ d, k, show, edit, can, role }) {
       )}
       {(!rows.length || (!buckets.length && view !== 'Table')) && (
         <article>No matching records. Try a different date or filter.</article>
+      )}
+    </>
+  );
+}
+
+const previewSize = 3;
+
+function BookingList({ items, compact, onOpen }) {
+  const [expanded, setExpanded] = useState(false);
+  const remaining = compact ? items.length - previewSize : 0;
+  const visible =
+    remaining > 0 && !expanded ? items.slice(0, previewSize) : items;
+  return (
+    <>
+      {visible.map((x) => (
+        <button key={x.id} onClick={() => onOpen(x)}>
+          <strong>
+            {x.time} {x.name || x.learner}
+          </strong>
+          <small>
+            {x.instructor || x.course} · {x.vehicle || x.phone}
+          </small>
+          <Badge value={x.status} />
+        </button>
+      ))}
+
+      {remaining > 0 && (
+        <button
+          className="more-lessons"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? 'Show less' : 'Show ' + remaining + ' more'}
+        </button>
       )}
     </>
   );
