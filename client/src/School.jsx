@@ -35,7 +35,9 @@ import {
   minutes,
   course,
   instructorReportedVehicles,
+  buildBreadcrumbs,
 } from './operations';
+import { Breadcrumbs } from './components/ui/Breadcrumbs';
 import { Editor, Quiz, Modal, label } from './Editor';
 import { Insights, Stats, Bars, LessonCredits } from './Insights';
 import { Records } from './Records';
@@ -167,6 +169,9 @@ export default function School() {
   useEffect(() => {
     if (mobile && sidebar.current) sidebar.current.querySelector('button')?.focus();
   }, [mobile]);
+  useEffect(() => {
+    open(null);
+  }, [roleSlug, module]);
 
   if (!roleConfig) {
     return <Navigate to={ROUTES.UNAUTHORIZED} replace />;
@@ -290,23 +295,23 @@ export default function School() {
     const tabs = instructorLearner
       ? ['Overview', 'Review']
       : [
-          'Overview',
-          ...related.filter((t) =>
-            t === 'Documents'
-              ? ['Owner', 'Receptionist', 'Learner'].includes(role)
-              : permit(t),
-          ),
-          ...(role === 'Learner' && k === 'Licences' ? [] : ['History']),
-        ];
+        'Overview',
+        ...related.filter((t) =>
+          t === 'Documents'
+            ? ['Owner', 'Receptionist', 'Learner'].includes(role)
+            : permit(t),
+        ),
+        ...(role === 'Learner' && k === 'Licences' ? [] : ['History']),
+      ];
     const sourceTab = instructorLearner && tab === 'Review' ? 'Progress' : tab;
     const rows = d[sourceTab]?.filter((y) =>
       k === 'Invoices'
         ? y.invoice === r.id
         : k === 'Fines'
           ? y.vehicle === r.vehicle &&
-            y.date === r.date &&
-            minutes(y.time) <= minutes(r.time) &&
-            minutes(y.time) + Number(course(d, y).minutes) > minutes(r.time)
+          y.date === r.date &&
+          minutes(y.time) <= minutes(r.time) &&
+          minutes(y.time) + Number(course(d, y).minutes) > minutes(r.time)
           : k === 'Vehicles'
             ? y.vehicle === name
             : k === 'Instructors'
@@ -504,8 +509,8 @@ export default function School() {
                           role === 'Learner'
                             ? 'No'
                             : confirm(
-                                  'School initiated? OK waives the deduction.',
-                                )
+                              'School initiated? OK waives the deduction.',
+                            )
                               ? 'Yes'
                               : 'No',
                       })
@@ -579,7 +584,7 @@ export default function School() {
                           (y) =>
                             y.learner === name &&
                             find(data.Vehicles, y.vehicle).status ===
-                              'Available',
+                            'Available',
                         )?.vehicle || 'Car 1',
                     })
                   }
@@ -776,17 +781,22 @@ export default function School() {
           </button>
         </header>
         <main key={role + module}>
-          <small>
-            {data.Settings[0].name} / {role}
-            {Object.entries(groups).map(([group, links]) =>
-              links.includes(module) ? ' / ' + group : null,
-            )}
-          </small>
+          <Breadcrumbs
+            items={buildBreadcrumbs({
+              module,
+              modal,
+              titles,
+              permit,
+              go,
+              show,
+              closeModal: () => open(null),
+            })}
+          />
           <div className="row">
             <h1>{titles[module] || module}</h1>
             {module === 'Dashboard' &&
-            can('Lessons') &&
-            !['Instructor', 'Receptionist'].includes(role) ? (
+              can('Lessons') &&
+              !['Instructor', 'Receptionist'].includes(role) ? (
               <button
                 className="primary"
                 onClick={() => edit('Lessons', { pickup: 'Baner' })}
@@ -817,19 +827,19 @@ export default function School() {
                   {module === 'Lessons'
                     ? 'booking'
                     : {
-                        RTO: 'RTO test',
-                        Maintenance: 'repair',
-                        Progress: 'assessment',
-                        Practice: 'test',
-                        Feedback: 'review',
-                      }[module] ||
-                      module.replace(/ies$/, 'y').replace(/s$/, '')}
+                      RTO: 'RTO test',
+                      Maintenance: 'repair',
+                      Progress: 'assessment',
+                      Practice: 'test',
+                      Feedback: 'review',
+                    }[module] ||
+                    module.replace(/ies$/, 'y').replace(/s$/, '')}
                 </button>
               )
             )}
           </div>
           {(!Object.hasOwn(fields, module) && module !== 'Reports') ||
-          !permit(module) ? (
+            !permit(module) ? (
             <p role="alert">Access denied for this role</p>
           ) : (
             <>
@@ -916,8 +926,8 @@ export default function School() {
                   Average rating ·{' '}
                   {d.Feedback.length
                     ? (
-                        sum(d.Feedback, (x) => x.rating) / d.Feedback.length
-                      ).toFixed(1)
+                      sum(d.Feedback, (x) => x.rating) / d.Feedback.length
+                    ).toFixed(1)
                     : '—'}{' '}
                   / 5
                 </p>

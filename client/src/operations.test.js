@@ -14,6 +14,7 @@ import {
   instructorBreakdownRecords,
   vehicleUsage,
   availableStaff,
+  buildBreadcrumbs,
 } from './operations.js';
 const d = seed(),
   slot = {
@@ -407,5 +408,103 @@ test('receptionist role customization: modules, missed slots, breakdowns, vehicl
   assert.equal(
     find(withLearner.Learners, 'Riya Verma').files['Identity proof'],
     'data:image/png;base64,AAA',
+  );
+});
+test('buildBreadcrumbs generates dynamic trails and excludes unauthorized modules', () => {
+  const titles = {
+    Lessons: 'Lesson Calendar',
+    Progress: 'Learner Progress',
+  };
+  const noop = () => {};
+
+  // Dashboard / Enquiries / New Enquiry
+  const newEnquiry = buildBreadcrumbs({
+    module: 'Enquiries',
+    modal: { k: 'Enquiries', row: {}, edit: true },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    newEnquiry.map((x) => x.label),
+    ['Dashboard', 'Enquiries', 'New Enquiry'],
+  );
+  assert.equal(typeof newEnquiry[0].onClick, 'function');
+  assert.equal(typeof newEnquiry[1].onClick, 'function');
+  assert.equal(newEnquiry[2].onClick, undefined);
+
+  // Dashboard / Lesson Calendar / Book Lesson
+  const bookLesson = buildBreadcrumbs({
+    module: 'Lessons',
+    modal: { k: 'Lessons', row: {}, edit: true },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    bookLesson.map((x) => x.label),
+    ['Dashboard', 'Lesson Calendar', 'Book Lesson'],
+  );
+
+  // Dashboard / Vehicles / Car 07 / Edit
+  const editVehicle = buildBreadcrumbs({
+    module: 'Vehicles',
+    modal: { k: 'Vehicles', row: { id: 'VEH-1007', name: 'Car 07' }, edit: true },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    editVehicle.map((x) => x.label),
+    ['Dashboard', 'Vehicles', 'Car 07', 'Edit'],
+  );
+  assert.equal(typeof editVehicle[2].onClick, 'function');
+  assert.equal(editVehicle[3].onClick, undefined);
+
+  // Dashboard / Learner Progress / Review
+  const reviewProgress = buildBreadcrumbs({
+    module: 'Progress',
+    modal: { k: 'Progress', row: {}, edit: true },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    reviewProgress.map((x) => x.label),
+    ['Dashboard', 'Learner Progress', 'Review'],
+  );
+
+  // Dashboard / Invoices / Invoice Details
+  const invoiceDetails = buildBreadcrumbs({
+    module: 'Invoices',
+    modal: { k: 'Invoices', row: {}, tab: 'Overview' },
+    titles,
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    invoiceDetails.map((x) => x.label),
+    ['Dashboard', 'Invoices', 'Invoice Details'],
+  );
+
+  // Restricted modules are excluded for unauthorized roles
+  const recAllowed = new Set(['Dashboard', 'Notifications', ...roles.Receptionist.split(' ')]);
+  const restricted = buildBreadcrumbs({
+    module: 'Trials',
+    modal: { k: 'Trials', row: {}, edit: true },
+    titles,
+    permit: (k) => recAllowed.has(k),
+    go: noop,
+    show: noop,
+    closeModal: noop,
+  });
+  assert.deepEqual(
+    restricted.map((x) => x.label),
+    ['Dashboard'],
   );
 });

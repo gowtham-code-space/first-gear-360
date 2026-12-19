@@ -202,6 +202,91 @@ export function availableStaff(d, date, timing, excludeEnquiryId = '') {
   }
   return staffList;
 }
+export function buildBreadcrumbs({
+  module,
+  modal,
+  titles = {},
+  permit = () => true,
+  go,
+  show,
+  closeModal,
+}) {
+  const hasModal = Boolean(modal && !modal.profile && permit(modal.k));
+  const items = [
+    {
+      label: 'Dashboard',
+      onClick:
+        module !== 'Dashboard' || hasModal ? () => go?.('Dashboard') : undefined,
+    },
+  ];
+  if (module !== 'Dashboard' && permit(module)) {
+    items.push({
+      label: titles[module] || module,
+      onClick: hasModal ? () => closeModal?.() : undefined,
+    });
+  }
+  if (!hasModal) return items;
+
+  if (modal.k !== module) {
+    items.push({
+      label: titles[modal.k] || modal.k,
+      onClick: () => go?.(modal.k),
+    });
+  }
+
+  const singular =
+    {
+      Lessons: 'Lesson',
+      Enquiries: 'Enquiry',
+      Vehicles: 'Vehicle',
+      Invoices: 'Invoice',
+      Progress: 'Progress',
+      Maintenance: 'Repair',
+      RTO: 'RTO Test',
+      Practice: 'Test',
+      Feedback: 'Feedback',
+    }[modal.k] || modal.k.replace(/ies$/, 'y').replace(/s$/, '');
+
+  const recordName = modal.row?.name || modal.row?.learner || modal.row?.id;
+
+  if (modal.edit) {
+    if (modal.row?.id) {
+      items.push({
+        label: recordName || `${singular} Details`,
+        onClick: () => show?.(modal.k, modal.row),
+      });
+      items.push({ label: modal.k === 'Progress' ? 'Review' : 'Edit' });
+    } else {
+      items.push({
+        label:
+          modal.k === 'Lessons'
+            ? 'Book Lesson'
+            : modal.k === 'Progress'
+              ? 'Review'
+              : `New ${singular}`,
+      });
+    }
+  } else if (modal.quiz) {
+    items.push({
+      label: modal.row?.name || 'Practice Test',
+      onClick: () => show?.(modal.k, modal.row),
+    });
+    items.push({ label: 'Quiz' });
+  } else {
+    const detailLabel = recordName || `${singular} Details`;
+    if (modal.tab && modal.tab !== 'Overview') {
+      items.push({
+        label: detailLabel,
+        onClick: () => show?.(modal.k, modal.row, 'Overview'),
+      });
+      items.push({ label: modal.tab });
+    } else {
+      items.push({ label: detailLabel });
+    }
+  }
+
+  return items;
+}
 export function validity(r) {
   if (!r.issued) return {};
   if (
