@@ -177,8 +177,9 @@ export default function School() {
     return <Navigate to={ROUTES.UNAUTHORIZED} replace />;
   }
 
-  if (roleSlug !== roleConfig.slug || rawModule !== module) {
-    return <Navigate to={`/${roleConfig.slug}/${module}`} replace />;
+  const targetModule = role === 'Owner' && !permit(module) ? 'Dashboard' : module;
+  if (roleSlug !== roleConfig.slug || rawModule !== targetModule) {
+    return <Navigate to={`/${roleConfig.slug}/${targetModule}`} replace />;
   }
 
   function dismissMenu() {
@@ -256,11 +257,10 @@ export default function School() {
       {titles[k] || k}
     </button>
   );
-  const reportKeys = (
-    role === 'Accountant'
-      ? 'Payments Invoices Expenses Payroll'
-      : 'Enrollments Enquiries Payments Invoices Expenses Vehicles Lessons Instructors Licences RTO Maintenance'
-  ).split(' ');
+  const reportKeys = role === 'Accountant'
+    ? ['Payments', 'Invoices', 'Expenses', 'Payroll']
+    : 'Enrollments Enquiries Payments Invoices Expenses Vehicles Lessons Instructors Licences RTO Maintenance'
+      .split(' ').filter((key) => role !== 'Owner' || permit(key));
   const listKey =
     module === 'Reports'
       ? reportKeys.includes(report)
@@ -845,7 +845,7 @@ export default function School() {
             <>
               {['Reports', 'Dashboard'].includes(module) && (
                 <Insights
-                  {...{ d, role, show, go }}
+                  {...{ d, role, show, go, permit }}
                   reports={module === 'Reports'}
                 />
               )}

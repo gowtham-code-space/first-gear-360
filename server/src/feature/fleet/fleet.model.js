@@ -6,7 +6,11 @@ export const vehiclesResource = {
   serialize: true,
 };
 
-export const vehicleDocumentsResource = { table: 'vehicle_documents' };
+export const vehicleDocumentsResource = {
+  table: 'vehicle_documents',
+  projection: sql`vehicle_documents.*,
+    (SELECT file_name FROM document_files WHERE vehicle_document_id = vehicle_documents.id) AS file_name`,
+};
 
 export const breakdownsResource = { table: 'breakdowns' };
 

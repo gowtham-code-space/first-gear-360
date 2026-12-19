@@ -73,7 +73,7 @@ npm run prisma:seed
 npm run dev:server
 ```
 
-The auth callback uses `CLIENT_URL`. The school API can be tested independently with a Bearer token. The signed-in Learner portal uses the school API. Other role workspaces use the local browser-storage prototype.
+The auth callback uses `CLIENT_URL`. The school API can be tested independently with a Bearer token. The signed-in Owner and Learner portals use the school API.
 
 ### 4. Server API
 
@@ -101,6 +101,11 @@ The backend records private document references, simulated payments and licence 
 - Upload a PDF, PNG, or JPEG by sending the file bytes as the request body to `POST /enrollments/:id/documents/upload` or `POST /vehicles/:id/documents/upload`. Supply the matching `Content-Type`, `Idempotency-Key`, and URL parameters `file_name` and `document_type`. Files are limited to 2 MiB. Use `GET /learner-documents/:id/file` or `GET /vehicle-documents/:id/file` to download the private attachment. Admissions staff still verify learner documents using the review endpoint.
 - Administrators can edit unused questions at `POST /questions/:id/edit` and edit test metadata at `POST /practice-tests/:id/edit`. Once a test has an attempt, its questions, time limit, and pass threshold stay fixed. `GET /practice-attempts/:id/review` returns saved answers after submission. `POST /feedback/:id/review` applies the authorized feedback review transition.
 - `GET /dashboard/overview` returns only the queues allowed by the member’s role and record access. `GET /reports/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` returns monthly revenue and expenses, course enrolments, instructor minutes, and vehicle usage and costs for up to 366 days.
+
+#### Owner portal
+
+- The Owner workspace reads records from the authenticated school API. Global search uses the Owner-only `GET /owner/search?q=...` endpoint, and Reports uses the date-filtered activity endpoint.
+- Owner forms use the existing enrolment, document, licensing, finance, fleet, and membership commands. Record the simulated licence and payment steps in order. Invoice issue and payment, payroll settlement, document reviews, and membership updates are separate actions.
 
 ### 5. Verify
 

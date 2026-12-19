@@ -9,6 +9,9 @@ export const licencesResource = {
 
 export const rtoTestsResource = {
   table: 'rto_tests',
+  projection: sql`rto_tests.*,
+    (SELECT i.full_name FROM lessons l JOIN instructors i ON l.instructor_id = i.id WHERE l.id = rto_tests.lesson_id) AS instructor_name,
+    (SELECT v.name FROM lessons l JOIN vehicles v ON l.vehicle_id = v.id WHERE l.id = rto_tests.lesson_id) AS vehicle_name`,
   scope: (actor) => sql`AND licence_record_id IN (
     SELECT id FROM licence_records WHERE TRUE
       ${ownedLearnerScope(actor, 'licence.manage')}

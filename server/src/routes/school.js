@@ -8,6 +8,7 @@ import { registerFleet } from '../feature/fleet/fleet.routes.js';
 import { registerLearner } from '../feature/learner/learner.routes.js';
 import { registerLearning } from '../feature/learning/learning.routes.js';
 import { registerLicensing } from '../feature/licensing/licensing.routes.js';
+import { registerOwner } from '../feature/owner/owner.routes.js';
 import { registerReporting } from '../feature/reporting/reporting.routes.js';
 import { registerScheduling } from '../feature/scheduling/scheduling.routes.js';
 import { authenticate } from '../middleware/auth.js';
@@ -47,6 +48,7 @@ export function createSchoolApiRouter() {
   registerLearner(api);
   registerLearning(api);
   registerLicensing(api);
+  registerOwner(api);
   registerReporting(api);
   registerScheduling(api);
   return router;
