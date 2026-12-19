@@ -189,7 +189,7 @@ export function Insights({ d, role, show, go, reports }) {
   if (!['Owner', 'Accountant'].includes(role))
     return (
       <>
-        {['Parent', 'Learner'].includes(role) ? (
+        {role === 'Learner' ? (
           <LessonCredits values={credits(d, 'Anaya Patil')} />
         ) : role === 'Instructor' ? (
           <Stats

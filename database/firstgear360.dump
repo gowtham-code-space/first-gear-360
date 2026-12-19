@@ -1369,7 +1369,7 @@ LEFT JOIN (SELECT tenant_id,enrollment_id,COUNT(*) AS reserved_credits
 
 -- Seed data: fictional school, course reference data, fleet and instructor fixtures only.
 START TRANSACTION;
-INSERT INTO tenants (id,name,slug,city,is_demo) VALUES (1,'FirstGear 360 Demo','firstgear-demo','Pune',TRUE);
+INSERT INTO tenants (id,name,slug,city,is_demo) VALUES (1,'FirstGear 360 Demo','firstgear-demo','',TRUE);
 INSERT INTO school_settings (tenant_id) VALUES (1);
 INSERT INTO operating_hours (tenant_id,weekday,opens_at,closes_at) VALUES
 (1,1,'06:00:00','20:00:00'),(1,2,'06:00:00','20:00:00'),(1,3,'06:00:00','20:00:00'),
