@@ -10,6 +10,7 @@
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate",
     "prisma:seed": "node prisma/seed.js",
+    "prisma:seed-mechanic": "node prisma/seed-mechanic.js",
     "db:check": "node prisma/bootstrap.js",
     "db:bootstrap": "node prisma/bootstrap.js --apply"
   },
