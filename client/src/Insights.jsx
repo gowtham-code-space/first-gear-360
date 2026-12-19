@@ -2,12 +2,16 @@ import { RecordTable, expand, summaryColumns } from './RecordTable';
 import { useState } from 'react';
 import { money, day, list, sum, active, find } from './model';
 import { bill, course, hours, validity, credits } from './operations';
-export function Bars({ title, values, currency = false }) {
-  const max = Math.max(1, ...Object.values(values));
+export function Bars({ title, values, currency = false, limit = 0 }) {
+  const [expanded, setExpanded] = useState(false);
+  const entries = Object.entries(values);
+  const max = Math.max(1, ...entries.map(([, n]) => n));
+  const remaining = limit > 0 ? Math.max(0, entries.length - limit) : 0;
+  const visible = remaining > 0 && !expanded ? entries.slice(0, limit) : entries;
   return (
     <article>
       <h2>{title}</h2>
-      {Object.entries(values).map(([k, n]) => (
+      {visible.map(([k, n]) => (
         <div className="bar" key={k}>
           <div className="row">
             {k}
@@ -18,6 +22,22 @@ export function Bars({ title, values, currency = false }) {
           </div>
         </div>
       ))}
+      {remaining > 0 && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+          style={{
+            width: '100%',
+            marginTop: '10px',
+            color: 'var(--accent)',
+            borderColor: 'transparent',
+            background: 'transparent',
+          }}
+        >
+          {expanded ? 'Show less' : 'Show ' + remaining + ' more'}
+        </button>
+      )}
     </article>
   );
 }
@@ -66,13 +86,13 @@ export function Range({ value, set, custom, change }) {
     </>
   );
 }
-export function Monthly({ rows, title }) {
+export function Monthly({ rows, title, limit = 0 }) {
   const values = {};
   for (const x of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
     const month = x.date.slice(0, 7);
     values[month] = (values[month] || 0) + Number(x.amount);
   }
-  return <Bars title={title} values={values} currency />;
+  return <Bars title={title} values={values} currency limit={limit} />;
 }
 export function LessonCredits({ values }) {
   const { purchased, extra, completed, late, reserved, remaining, available } =
@@ -341,23 +361,35 @@ export function Insights({ d, role, show, go, reports }) {
         }}
       />
       <div className="pair">
-        <Monthly title="Monthly revenue · all records" rows={d.Payments} />
-        <Monthly title="Monthly expenses · all records" rows={d.Expenses} />
+        <Monthly
+          title="Monthly revenue · all records"
+          rows={d.Payments}
+          limit={role === 'Accountant' ? 5 : 0}
+        />
+        <Monthly
+          title="Monthly expenses · all records"
+          rows={d.Expenses}
+          limit={role === 'Accountant' ? 5 : 0}
+        />
         <Bars
           title="Enrollments"
+          limit={role === 'Accountant' ? 5 : 0}
           values={by(
             d.Courses,
             (n) => filter(d.Enrollments).filter((x) => x.course === n).length,
           )}
         />
-        <Bars
-          title="Teaching hours"
-          values={by(d.Instructors, (n) =>
-            hours({ ...d, Lessons: lessons }, n),
-          )}
-        />
+        {role !== 'Accountant' && (
+          <Bars
+            title="Teaching hours"
+            values={by(d.Instructors, (n) =>
+              hours({ ...d, Lessons: lessons }, n),
+            )}
+          />
+        )}
         <Bars
           title="Vehicle usage · lessons"
+          limit={role === 'Accountant' ? 5 : 0}
           values={by(
             d.Vehicles,
             (n) =>
@@ -368,6 +400,7 @@ export function Insights({ d, role, show, go, reports }) {
         <Bars
           title="Running costs"
           currency
+          limit={role === 'Accountant' ? 5 : 0}
           values={by(
             d.Vehicles,
             (n) =>

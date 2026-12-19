@@ -63,9 +63,9 @@ export const roles = {
     'Enquiries Trials Learners Courses Enrollments Lessons Licences RTO Invoices Payments Feedback',
   Learner:
     'Courses Lessons Practice Attempts Licences Invoices Payments Feedback',
-  Instructor: 'Lessons Learners Progress Maintenance Feedback Instructors',
+  Instructor: 'Lessons Learners Progress Maintenance Feedback',
   Mechanic: 'Vehicles',
-  Accountant: 'Invoices Payments Payroll Expenses Reports',
+  Accountant: 'Invoices Payments Expenses',
 };
 export const statuses = {
   Enquiries:

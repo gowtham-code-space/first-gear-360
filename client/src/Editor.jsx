@@ -66,6 +66,19 @@ export function Editor({ d, visible, k, row, submit, role }) {
   const [step, setStep] = useState(0),
     [error, err] = useState('');
   const learnerBooking = role === 'Learner' && lesson;
+  const instructorProgress = role === 'Instructor' && k === 'Progress';
+  const instructorMaintenance = role === 'Instructor' && k === 'Maintenance';
+  const currentInstructor =
+    row.reporter || row.instructor || visible.Instructors[0]?.name || '';
+  const assignedLessonsForDate = (dateValue) =>
+    visible.Lessons.filter(
+      (x) =>
+        x.date === dateValue &&
+        (!currentInstructor || x.instructor === currentInstructor) &&
+        !['Cancelled', 'Late Cancelled', 'No Show'].includes(x.status),
+    ).sort(
+      (a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id),
+    );
   const slots = booking
     ? list(
       Math.max(0, Math.floor((minutes(s.closes) - minutes(s.opens)) / 15)),
@@ -109,10 +122,11 @@ export function Editor({ d, visible, k, row, submit, role }) {
   const keys = wizard
     ? steps.join(' ').split(' ')
     : fields[k]
-      .split(' ')
-      .map((f) => (learnerBooking && f === 'vehicle' ? 'learningType' : f))
-      .concat(lesson && role !== 'Learner' ? ['school'] : [])
-      .concat(mechanicVehicle ? ['repairCost'] : []);
+        .split(' ')
+        .map((f) => (learnerBooking && f === 'vehicle' ? 'learningType' : f))
+        .filter((f) => !(instructorMaintenance && ['cost', 'mechanic'].includes(f)))
+        .concat(lesson && role !== 'Learner' ? ['school'] : [])
+        .concat(mechanicVehicle ? ['repairCost'] : []);
   const optional =
     'notes remarks leave retest gst issued files extra bonus government repairCost'
       .split(' ')
@@ -188,10 +202,34 @@ export function Editor({ d, visible, k, row, submit, role }) {
       if (base.repairCost == null || base.repairCost === '')
         base.repairCost = report?.cost ?? '';
     }
+    if (instructorMaintenance) {
+      if (!base.reporter) base.reporter = currentInstructor;
+      const dateLessons = assignedLessonsForDate(base.date);
+      if (!row.id) {
+        base.time = dateLessons[0]?.time || '';
+        base.vehicle = dateLessons[0]?.vehicle || '';
+      }
+    }
     return base;
+  });
+  const [selectedLessonId, setSelectedLessonId] = useState(() => {
+    if (!instructorMaintenance) return '';
+    const dateLessons = assignedLessonsForDate(r.date);
+    const matched =
+      dateLessons.find(
+        (x) => x.time === r.time && (!r.vehicle || x.vehicle === r.vehicle),
+      ) || dateLessons.find((x) => x.time === r.time);
+    return matched?.id || (row.id && r.time ? '__existing__' : '');
   });
   const update = (f, v) => {
     const next = { ...r, [f]: v };
+    if (instructorMaintenance && f === 'date') {
+      const dateLessons = assignedLessonsForDate(v);
+      const firstLesson = dateLessons[0];
+      setSelectedLessonId(firstLesson?.id || '');
+      next.time = firstLesson?.time || '';
+      next.vehicle = firstLesson?.vehicle || '';
+    }
     if (f === 'course' && wizard && r.plan === 'Full payment')
       next.initial = bill(d, {
         price: find(d.Courses, v).price,
@@ -241,6 +279,16 @@ export function Editor({ d, visible, k, row, submit, role }) {
           setStep(step + 1);
           return;
         }
+        if (instructorMaintenance) {
+          if (!r.time) {
+            err('Select an assigned lesson slot');
+            return;
+          }
+          if (!r.vehicle) {
+            err('No vehicle is assigned to the selected slot');
+            return;
+          }
+        }
         try {
           submit(k, r);
         } catch (e) {
@@ -277,10 +325,71 @@ export function Editor({ d, visible, k, row, submit, role }) {
               (f === 'initial' && r.plan === 'Full payment') ||
               (row.id && ['name', 'learner'].includes(f)) ||
               (role === 'Learner' && f === 'learner') ||
-              (role === 'Instructor' && f === 'instructor')
+              (role === 'Instructor' && f === 'instructor') ||
+              (instructorMaintenance && f === 'reporter')
             ),
             onChange: (e) => update(f, e.target.value),
           };
+          if (instructorMaintenance && f === 'time') {
+            const dateLessons = assignedLessonsForDate(r.date);
+            const timeCounts = dateLessons.reduce((acc, item) => {
+              acc[item.time] = (acc[item.time] || 0) + 1;
+              return acc;
+            }, {});
+            const slotOpts = dateLessons.map((item) => ({
+              value: item.id,
+              label:
+                timeCounts[item.time] > 1
+                  ? `${item.time} · ${item.id}`
+                  : item.time,
+            }));
+            if (selectedLessonId === '__existing__' && r.time) {
+              slotOpts.unshift({ value: '__existing__', label: r.time });
+            }
+            return (
+              <label key={f}>
+                Slot Timing
+                <span aria-hidden="true"> *</span>
+                <SearchableSelect
+                  value={selectedLessonId}
+                  required
+                  ariaLabel="Slot Timing"
+                  placeholder={
+                    slotOpts.length
+                      ? 'Select a slot'
+                      : 'No assigned lesson slots'
+                  }
+                  disabled={!slotOpts.length}
+                  onChange={(lessonId) => {
+                    setSelectedLessonId(lessonId);
+                    if (lessonId === '__existing__') return;
+                    const chosen = dateLessons.find((x) => x.id === lessonId);
+                    set({
+                      ...r,
+                      time: chosen?.time || '',
+                      vehicle: chosen?.vehicle || '',
+                    });
+                    err('');
+                  }}
+                  options={slotOpts}
+                />
+              </label>
+            );
+          }
+          if (instructorMaintenance && f === 'vehicle') {
+            return (
+              <label key={f}>
+                {label(f)}
+                <input
+                  type="text"
+                  value={r.vehicle || 'No vehicle assigned'}
+                  readOnly
+                  disabled
+                  aria-label="Assigned vehicle"
+                />
+              </label>
+            );
+          }
           let opts = choices(f);
           if (f === 'status' && lesson && !row.id)
             opts = ['Scheduled', 'Confirmed'];
@@ -301,11 +410,12 @@ export function Editor({ d, visible, k, row, submit, role }) {
               {label(f)}
               {props.required && !props.disabled && <span aria-hidden="true"> *</span>}
               {opts ? (
-                role === 'Learner' ? (
+                role === 'Learner' || instructorProgress ? (
                   <SearchableSelect
                     value={props.value}
                     disabled={props.disabled}
                     required={props.required}
+                    searchableThreshold={instructorProgress ? 0 : 10}
                     ariaLabel={label(f)}
                     onChange={(nextValue) => update(f, nextValue)}
                     options={[

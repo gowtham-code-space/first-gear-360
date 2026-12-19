@@ -237,3 +237,58 @@ test('mechanic sees only instructor-reported vehicles and syncs repair cost and 
     false,
   );
 });
+test('accountant role excludes Payroll and Reports while keeping finance modules', () => {
+  assert.equal(roles.Accountant, 'Invoices Payments Expenses');
+  assert.equal(roles.Owner.includes('Reports'), true);
+  assert.equal(roles.Owner.includes('Payroll'), true);
+});
+test('instructor role excludes Instructors module and syncs slot-based maintenance to Mechanic', () => {
+  const instructorModules = roles.Instructor.split(' ');
+  assert.equal(instructorModules.includes('Instructors'), false);
+  assert.equal(roles.Owner.includes('Instructors'), true);
+
+  const d = seed();
+  const lesson = d.Lessons.find(
+    (x) => x.instructor === 'Meera Joshi' && x.date === day(0),
+  );
+  assert.ok(lesson?.vehicle);
+
+  const beforeMaintCount = d.Maintenance.length;
+  const beforeVehicleCount = d.Vehicles.length;
+
+  const [afterReport, report] = save(d, 'Maintenance', {
+    vehicle: lesson.vehicle,
+    date: lesson.date,
+    time: lesson.time,
+    issue: 'Brake noise',
+    severity: 'High',
+    reporter: 'Meera Joshi',
+    status: 'Under Maintenance',
+    notes: 'Reported from lesson slot',
+  });
+
+  assert.equal(afterReport.Maintenance.length, beforeMaintCount + 1);
+  assert.equal(afterReport.Vehicles.length, beforeVehicleCount);
+  assert.equal(find(afterReport.Vehicles, lesson.vehicle).status, 'Under Maintenance');
+  assert.equal(
+    instructorReportedVehicles(afterReport).some((v) => v.name === lesson.vehicle),
+    true,
+  );
+
+  // Mechanic records repair cost; instructor later updates notes without mechanic/cost fields
+  const [afterMechanic] = save(afterReport, 'Vehicles', {
+    ...find(afterReport.Vehicles, lesson.vehicle),
+    repairCost: 1400,
+    status: 'Under Maintenance',
+  });
+  const savedReport = afterMechanic.Maintenance.find((m) => m.id === report.id);
+  const [afterInstructorEdit] = save(afterMechanic, 'Maintenance', {
+    ...savedReport,
+    mechanic: savedReport.mechanic || 'Raj',
+    notes: 'Updated note',
+  });
+  const updated = afterInstructorEdit.Maintenance.find((m) => m.id === report.id);
+  assert.equal(updated.cost, 1400);
+  assert.equal(updated.mechanic, savedReport.mechanic || 'Raj');
+  assert.equal(afterInstructorEdit.Maintenance.length, beforeMaintCount + 1);
+});

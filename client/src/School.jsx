@@ -98,7 +98,7 @@ function scope(data, role) {
   }
   if (role === 'Accountant')
     d.Notifications = data.Notifications.filter((x) =>
-      ['Invoices', 'Payments', 'Payroll'].includes(x.related),
+      ['Invoices', 'Payments'].includes(x.related),
     );
   if (role === 'Instructor') {
     d.Lessons = data.Lessons.filter((x) => x.instructor === teacher);
@@ -285,16 +285,20 @@ export default function School() {
         Fines: ['Lessons'],
       }[k] || [];
 
-    const tabs = [
-      'Overview',
-      ...related.filter((t) =>
-        t === 'Documents'
-          ? ['Owner', 'Receptionist', 'Learner'].includes(role)
-          : permit(t),
-      ),
-      ...(role === 'Learner' && k === 'Licences' ? [] : ['History']),
-    ];
-    const rows = d[tab]?.filter((y) =>
+    const instructorLearner = role === 'Instructor' && k === 'Learners';
+    const tabs = instructorLearner
+      ? ['Overview', 'Review']
+      : [
+          'Overview',
+          ...related.filter((t) =>
+            t === 'Documents'
+              ? ['Owner', 'Receptionist', 'Learner'].includes(role)
+              : permit(t),
+          ),
+          ...(role === 'Learner' && k === 'Licences' ? [] : ['History']),
+        ];
+    const sourceTab = instructorLearner && tab === 'Review' ? 'Progress' : tab;
+    const rows = d[sourceTab]?.filter((y) =>
       k === 'Invoices'
         ? y.invoice === r.id
         : k === 'Fines'
@@ -306,7 +310,7 @@ export default function School() {
             ? y.vehicle === name
             : k === 'Instructors'
               ? y.instructor === name
-              : expand(d, tab, y).learner === name,
+              : expand(d, sourceTab, y).learner === name,
     );
     const hidden = [
       'history',
@@ -316,6 +320,7 @@ export default function School() {
       ...(!['Owner', 'Receptionist', 'Learner'].includes(role)
         ? ['signature', 'emergency', 'birth', 'address', 'email']
         : []),
+      ...(instructorLearner ? ['verified', 'date', 'timing', 'pickup'] : []),
       ...(role === 'Learner' && k === 'Licences'
         ? ['id', 'learner', 'staff']
         : []),
@@ -337,7 +342,7 @@ export default function School() {
         </div>
         {tab === 'Overview' ? (
           <>
-            {k === 'Learners' && (
+            {k === 'Learners' && !instructorLearner && (
               <p>
                 Adult learner ·{' '}
                 {r.verified === 'Yes'
@@ -348,7 +353,9 @@ export default function School() {
                   'No licence application'}
               </p>
             )}
-            {k === 'Learners' && <LessonCredits values={credits(data, name)} />}
+            {k === 'Learners' && !instructorLearner && (
+              <LessonCredits values={credits(data, name)} />
+            )}
             {k === 'Progress' && (
               <Bars
                 title="Instructor assessment · out of 5"
@@ -430,6 +437,26 @@ export default function School() {
                     Enroll
                   </button>
                 )}
+              {instructorLearner && can('Progress') && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    edit('Progress', {
+                      learner: name,
+                      instructor: teacher,
+                      date:
+                        d.Lessons.find(
+                          (y) =>
+                            y.learner === name &&
+                            y.instructor === teacher &&
+                            y.status === 'Completed',
+                        )?.date || day(),
+                    })
+                  }
+                >
+                  Review
+                </button>
+              )}
               {k === 'Learners' && can('Lessons') && role !== 'Instructor' && (
                 <>
                   <button
@@ -603,7 +630,7 @@ export default function School() {
                   )}
                 </>
               )}
-              <button onClick={() => print()}>Print</button>
+              {!instructorLearner && <button onClick={() => print()}>Print</button>}
             </footer>
           </>
         ) : tab === 'History' ? (
@@ -626,12 +653,12 @@ export default function School() {
           ))
         ) : rows?.length ? (
           <RecordTable
-            title={tab}
-            columns={columnsFor(tab)}
-            rows={rows.map((y) => expand(d, tab, y))}
+            title={sourceTab}
+            columns={columnsFor(sourceTab)}
+            rows={rows.map((y) => expand(d, sourceTab, y))}
             onOpen={(x) =>
               show(
-                tab,
+                sourceTab,
                 rows.find((y) => y.id === x.id),
               )
             }
@@ -773,7 +800,11 @@ export default function School() {
                       ...(module === 'Invoices'
                         ? { gst: data.Settings[0].gst }
                         : {}),
-                      ...(role === 'Instructor' ? { instructor: teacher } : {}),
+                      ...(role === 'Instructor'
+                        ? module === 'Maintenance'
+                          ? { reporter: teacher }
+                          : { instructor: teacher }
+                        : {}),
                     })
                   }
                 >
