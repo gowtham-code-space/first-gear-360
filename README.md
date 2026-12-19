@@ -92,6 +92,13 @@ Paths below use the `/api/v1` prefix. List routes accept `limit` (1–100) and a
 
 The backend records private document references, simulated payments and licence activity, and simulated reminder delivery. Search has a separate authenticated rate limit. Browser input debouncing stays a client concern. The single-process rate limiter uses memory, and rate-limited responses include retry information.
 
+#### Learner portal and private files
+
+- `GET /auth/membership` returns the active school, timezone, role codes, and granted permissions. Learners can list their own profiles, enrolments, licences, and test bookings. `GET /lesson-resources` returns booking choices, `POST /lessons` books a lesson against the learner's enrolment, and `POST /lessons/:id/status` with `{"action":"cancel"}` applies the school’s learner cancellation policy. The same status endpoint supports the staff lesson start and completion steps. `GET /enrollments/:id/lesson-credits` returns granted, consumed, reserved, and available credits.
+- Upload a PDF, PNG, or JPEG by sending the file bytes as the request body to `POST /enrollments/:id/documents/upload` or `POST /vehicles/:id/documents/upload`. Supply the matching `Content-Type`, `Idempotency-Key`, and URL parameters `file_name` and `document_type`. Files are limited to 2 MiB. Use `GET /learner-documents/:id/file` or `GET /vehicle-documents/:id/file` to download the private attachment. Admissions staff still verify learner documents using the review endpoint.
+- Administrators can edit unused questions at `POST /questions/:id/edit` and edit test metadata at `POST /practice-tests/:id/edit`. Once a test has an attempt, its questions, time limit, and pass threshold stay fixed. `GET /practice-attempts/:id/review` returns saved answers after submission. `POST /feedback/:id/review` applies the authorized feedback review transition.
+- `GET /dashboard/overview` returns only the queues allowed by the member’s role and record access. `GET /reports/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` returns monthly revenue and expenses, course enrolments, instructor minutes, and vehicle usage and costs for up to 366 days.
+
 ### 5. Verify
 
 ```bash

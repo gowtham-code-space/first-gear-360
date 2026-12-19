@@ -12,6 +12,17 @@ function extractRequestMetadata(req) {
 }
 
 export const authController = {
+  getMembership(req, res) {
+    const membership = req.membership;
+    return sendSuccess(res, { data: {
+      tenantId: membership.tenantId,
+      userId: membership.userId,
+      timezone: membership.timezone,
+      roles: [...membership.roles].sort(),
+      permissions: [...membership.permissions].sort(),
+    } });
+  },
+
   async googleCallback(req, res) {
     const { refreshToken } = await authService.issueSessionTokens(
       req.user,
