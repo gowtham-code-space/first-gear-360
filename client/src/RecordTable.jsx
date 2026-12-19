@@ -8,17 +8,17 @@ export function expand(d, k, x) {
       ...x,
       learner: d.Invoices.find((y) => y.id === x.invoice)?.learner,
     };
-  if (k === 'Licences')
-    return {
-      ...x,
-      ...validity(x),
-      warning:
-        validity(x).expiry < day()
-          ? 'Expired'
-          : validity(x).expiry <= day(30)
-            ? 'Expires soon'
-            : '',
-    };
+  if (k === 'Licences') {
+    const dates = validity(x);
+    const warning =
+      dates.warning ||
+      (dates.expiry < day()
+        ? 'Expired'
+        : dates.expiry <= day(30)
+          ? 'Expires soon'
+          : '');
+    return { ...x, ...dates, warning };
+  }
   if (k === 'Courses')
     return {
       ...x,

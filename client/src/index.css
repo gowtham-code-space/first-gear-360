@@ -211,7 +211,6 @@ footer {
   justify-content: end;
 }
 article,
-.stats,
 dialog {
   border: var(--line);
   background: var(--white);
@@ -219,7 +218,6 @@ dialog {
   padding: 22px;
   min-width: 0;
 }
-.stats,
 .pair,
 .form,
 dl {
@@ -227,17 +225,6 @@ dl {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin: 18px 0;
-}
-.stats {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 24px;
-}
-.stats b {
-  display: block;
-  font-size: 23px;
-  letter-spacing: -0.035em;
-  margin-top: 4px;
-  overflow-wrap: anywhere;
 }
 .bar {
   font-size: 13px;
@@ -535,9 +522,6 @@ output {
     top: 0;
     z-index: 5;
   }
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 767px) {
   main,
@@ -548,13 +532,9 @@ output {
   .form {
     grid-template-columns: 1fr;
   }
-  .stats,
   article,
   dialog {
     padding: 14px;
-  }
-  .stats b {
-    font-size: 19px;
   }
   header {
     gap: 4px;
@@ -845,5 +825,102 @@ output {
   }
   .school-overview h2 {
     padding-block: 8px;
+  }
+}
+
+.metric-strip,
+.assessment-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1px;
+  margin: 18px 0;
+}
+.metric-strip {
+  overflow: hidden;
+  border: var(--line);
+  border-radius: var(--radius-md);
+  background: var(--color-border);
+}
+.metric-strip > div {
+  background: var(--white);
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.metric-strip strong,
+.assessment-title {
+  background: var(--color-surface-raised);
+  border-bottom: var(--line);
+  padding: 12px 18px;
+}
+.metric-strip span {
+  padding: 14px 18px;
+  font-size: 21px;
+  font-weight: 600;
+}
+.assessment-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 16px;
+}
+.assessment-list article {
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+.assessment-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.assessment-title time {
+  color: var(--quiet);
+}
+.assessment-list dl {
+  margin: 0;
+  display: block;
+}
+.assessment-list dl > div {
+  display: grid;
+  grid-template-columns: minmax(108px, 28%) 1fr;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: var(--line);
+}
+.assessment-list dt {
+  margin: 0;
+}
+.assessment-list button {
+  margin: 12px 18px;
+}
+dialog .school-overview {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+dialog .school-overview dl {
+  border: 0;
+  border-radius: 0;
+}
+dialog .school-overview dl > div {
+  border: 0;
+}
+@media (max-width: 600px) {
+  dialog .school-overview {
+    grid-template-columns: 1fr;
+  }
+  .metric-strip {
+    grid-template-columns: 1fr;
+  }
+  .metric-strip > div {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto;
+    align-items: center;
+  }
+  .metric-strip strong {
+    background: var(--white);
+    border: 0;
+  }
+  .metric-strip span {
+    font-size: 17px;
+    padding-block: 10px;
   }
 }

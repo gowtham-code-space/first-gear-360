@@ -74,6 +74,12 @@ export function conflict(d, r, trial = false) {
 }
 export function validity(r) {
   if (!r.issued) return {};
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(r.issued) ||
+    !Number.isFinite(Date.parse(r.issued)) ||
+    day(0, r.issued) !== r.issued
+  )
+    return { warning: 'Invalid issue date' };
   const dt = new Date(r.issued),
     n = dt.getUTCDate();
   dt.setUTCDate(1);

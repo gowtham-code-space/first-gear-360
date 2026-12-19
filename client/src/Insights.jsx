@@ -73,21 +73,48 @@ export function Monthly({ rows, title }) {
   }
   return <Bars title={title} values={values} currency />;
 }
+export function LessonCredits({ values }) {
+  const { purchased, extra, completed, late, reserved, remaining, available } =
+    values;
+  return (
+    <Overview
+      title="Lesson credits"
+      groups={{
+        'Lesson package': {
+          'Purchased lessons': purchased,
+          'Extra lessons': extra,
+        },
+        'Credits used': {
+          'Completed lessons': completed,
+          'Late cancellations': late,
+        },
+        'Lesson balance': {
+          'Remaining lessons': remaining,
+          'Reserved lessons': reserved,
+        },
+        'Booking availability': {
+          'Available to book': available,
+          'Total purchased': purchased + extra,
+        },
+      }}
+    />
+  );
+}
 export function Stats({ values }) {
   return (
-    <div className="stats">
-      {Object.entries(values).map(([k, v]) => (
-        <div key={k}>
-          <small>{k}</small>
-          <b>{v}</b>
+    <div className="metric-strip">
+      {Object.entries(values).map(([name, value]) => (
+        <div key={name}>
+          <strong>{name}</strong>
+          <span>{value}</span>
         </div>
       ))}
     </div>
   );
 }
-function Overview({ groups }) {
+function Overview({ groups, title = 'School overview' }) {
   return (
-    <section className="school-overview" aria-label="School overview">
+    <section className="school-overview" aria-label={title}>
       {Object.entries(groups).map(([title, metrics]) => (
         <div key={title}>
           <h2>{title}</h2>
@@ -158,12 +185,12 @@ export function Insights({ d, role, show, go, reports }) {
     return (
       <>
         {['Parent', 'Learner'].includes(role) ? (
-          <Stats values={credits(d, 'Anaya Patil')} />
+          <LessonCredits values={credits(d, 'Anaya Patil')} />
         ) : role === 'Instructor' ? (
           <Stats
             values={{
               'Teaching hours': hours(d, 'Meera Joshi'),
-              Today: today.length,
+              'Lessons today': today.length,
             }}
           />
         ) : null}
