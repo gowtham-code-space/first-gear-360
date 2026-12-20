@@ -44,7 +44,8 @@ export function createAuthRouter({ authLimiter } = {}) {
     validate({ query: loginIntentSchema }),
     (req, res, next) => {
       const state = randomBytes(32).toString('base64url');
-      res.cookie(stateCookie, { state, intent: req.validated.query }, { ...stateOptions, maxAge: 10 * 60 * 1000 });
+      const intent = req.validated.query;
+      res.cookie(stateCookie, { state, intent }, { ...stateOptions, maxAge: 10 * 60 * 1000 });
       passport.authenticate('google', {
         scope: ['openid', 'profile', 'email'], session: false, prompt: 'select_account', state,
       })(req, res, next);

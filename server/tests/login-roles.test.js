@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import passport from 'passport';
+import { OAuth2Client } from 'google-auth-library';
 import { createApp } from '../src/app.js';
 import { isGoogleOAuthConfigured } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
@@ -105,6 +107,53 @@ test('Google start and callback preserve the selected portal and handle cancelle
     const result = new URL(cancelled.headers.get('location'));
     assert.equal(result.searchParams.get('error'), 'oauth_cancelled');
     assert.equal(result.searchParams.get('portal'), 'owner');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Owner Google callback uses the verified ID token when no profile endpoint supplies Workspace data', {
+  skip: !isGoogleOAuthConfigured(),
+}, async (context) => {
+  const app = createApp();
+  const strategy = passport._strategy('google');
+  const owner = { id: '1', roles: ['owner'] };
+  const email = 'owner@school.example';
+  context.mock.method(strategy._oauth2, 'getOAuthAccessToken', (_code, _params, callback) => {
+    callback(null, 'fixture-access-token', undefined, { id_token: 'fixture-id-token' });
+  });
+  context.mock.method(OAuth2Client.prototype, 'verifyIdToken', async (request) => {
+    assert.equal(request.idToken, 'fixture-id-token');
+    assert.ok(request.audience);
+    return { getPayload: () => ({ sub: 'fixture-owner', email, email_verified: true, hd: 'primary.school.example' }) };
+  });
+  context.mock.method(authService, 'resolveGoogleUser', async (profile, intent) => {
+    assert.deepEqual(intent, { portal: 'owner', mode: 'signup' });
+    assert.equal(profile._json.hd, 'primary.school.example');
+    assert.equal(profile.emails[0].value, email);
+    return owner;
+  });
+  context.mock.method(authService, 'issueSessionTokens', async (user) => {
+    assert.equal(user, owner);
+    return { refreshToken: 'fixture-refresh-cookie' };
+  });
+
+  const server = await new Promise((resolve) => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+  });
+  const root = `http://127.0.0.1:${server.address().port}/api/v1/auth/google`;
+  try {
+    const start = await fetch(root + '?portal=owner&mode=signup', { redirect: 'manual' });
+    const target = new URL(start.headers.get('location'));
+    assert.equal(target.searchParams.has('login_hint'), false);
+    assert.equal(target.searchParams.has('hd'), false);
+    const cookie = start.headers.get('set-cookie').split(';')[0];
+    const response = await fetch(root + '/callback?' + new URLSearchParams({
+      state: target.searchParams.get('state'), code: 'fixture-code',
+    }), { headers: { Cookie: cookie }, redirect: 'manual' });
+    assert.equal(response.status, 302);
+    assert.equal(new URL(response.headers.get('location')).pathname, '/auth/callback');
+    assert.match(response.headers.get('set-cookie'), /fixture-refresh-cookie/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -225,6 +274,30 @@ test('password sign-in sets a refresh cookie and refresh rotates the same sessio
       await new Promise((resolve) => server.close(resolve));
     }
   }
+});
+
+test('an empty school accepts any verified Google account for the first Owner only', {
+  skip: process.env.RUN_TIDB_TESTS !== 'true',
+}, async () => {
+  const rollback = new Error('Roll back Owner bootstrap fixtures');
+  await assert.rejects(prisma.$transaction(async (db) => {
+    await db.$queryRaw(sql`SELECT id FROM school_settings WHERE id=1 FOR UPDATE`);
+    await db.$executeRaw(sql`DELETE FROM user_roles WHERE role_id=(SELECT id FROM roles WHERE code='owner')`);
+    const unique = randomUUID();
+    const email = `${unique}@example.invalid`;
+    const profile = { id: unique, displayName: 'Owner fixture', emails: [{ value: email, verified: true }] };
+    const signUp = { portal: 'owner', mode: 'signup' };
+    const signIn = { portal: 'owner', mode: 'signin' };
+    await assert.rejects(resolveGoogleAccount(db, profile, signIn), { statusCode: 403 });
+    await assert.rejects(resolveGoogleAccount(db, { ...profile, emails: [{ value: email, verified: false }] }, signUp), { statusCode: 403 });
+    const user = await resolveGoogleAccount(db, profile, signUp);
+    assert.deepEqual(user.roles, ['owner']);
+    assert.equal((await resolveGoogleAccount(db, profile, signIn)).id, user.id);
+    const secondEmail = `${unique}-second@example.invalid`;
+    const second = { ...profile, id: secondEmail, emails: [{ value: secondEmail, verified: true }] };
+    await assert.rejects(resolveGoogleAccount(db, second, signUp), { statusCode: 403 });
+    throw rollback;
+  }, { timeout: 60000 }), { message: rollback.message });
 });
 
 test.after(async () => prisma.$disconnect());

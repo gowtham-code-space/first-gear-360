@@ -66,7 +66,7 @@ npm run prisma:generate
 
 `db:bootstrap` applies the canonical SQL dump and the backend support tables to the selected database. It rejects unrelated tables and checks the columns of an existing baseline before adding missing objects. It preserves the existing FirstGear records. The optional `--create-database` flag creates only `firstgear360`. The bootstrap requires CHECK enforcement for a new TiDB baseline and leaves cluster-wide settings untouched. Prisma mirrors the database schema. Use the SQL bootstrap for the generated column, foreign keys, checks, and views.
 
-To provision the initial owner, set `SEED_ADMIN_EMAIL` to their verified Google email and run the seed once. Set `GOOGLE_TENANT_SLUG` to the owner's school slug. The fictional school in the dump uses `firstgear-demo`. Additional users require an active membership and sign in via `GET /api/v1/auth/google`.
+To pre-provision an Owner before opening signup, set `SEED_ADMIN_EMAIL` to their Google email and run the seed once. Staff require an active membership and sign in via `GET /api/v1/auth/google`.
 
 ```bash
 npm run prisma:seed
@@ -76,6 +76,8 @@ npm run dev:server
 The auth callback uses `CLIENT_URL`. The school API can be tested independently with a Bearer token. The signed-in Owner and Learner portals use the school API.
 
 The Vite client sends password and refresh requests through its same-origin `/api` proxy by default. For a separate Google OAuth origin, set `VITE_GOOGLE_OAUTH_BASE_URL` to the API base on the host registered for `GOOGLE_CALLBACK_URL`. Provisioned accounts sign in with Google under their assigned portal. Existing passwords continue to work, and public password signup creates Learner accounts.
+
+After a database reset, use **Sign up → Owner → Sign up with Google** with any verified Google account to create the first Owner. This option is available while the school has zero Owner memberships.
 
 ### 4. Server API
 

@@ -1,4 +1,5 @@
 import passport from 'passport';
+import { OAuth2Client } from 'google-auth-library';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { env, isGoogleOAuthConfigured } from './env.js';
 import { logger } from './logger.js';
@@ -11,6 +12,7 @@ export function configurePassport() {
     return passport;
   }
 
+  const google = new OAuth2Client(env.GOOGLE_CLIENT_ID);
   passport.use(
     new GoogleStrategy(
       {
@@ -18,13 +20,32 @@ export function configurePassport() {
         clientSecret: env.GOOGLE_CLIENT_SECRET,
         callbackURL: env.GOOGLE_CALLBACK_URL,
         passReqToCallback: true,
+        skipUserProfile: true,
       },
-      async (req, _accessToken, _refreshToken, profile, done) => {
+      async (req, _accessToken, _refreshToken, params, _profile, done) => {
+        let claims;
         try {
+          const ticket = await google.verifyIdToken({ idToken: params?.id_token, audience: env.GOOGLE_CLIENT_ID });
+          claims = ticket.getPayload();
+        } catch {
+          logger.warn({ portal: req.loginIntent?.portal }, 'Google identity token verification failed');
+          return done(null, false);
+        }
+        try {
+          const profile = {
+            id: claims?.sub,
+            displayName: claims?.name,
+            emails: [{ value: claims?.email, verified: claims?.email_verified }],
+            _json: { hd: claims?.hd },
+          };
           const user = await authService.resolveGoogleUser(profile, req.loginIntent);
           return done(null, user);
         } catch (error) {
-          if (error instanceof ApiError && error.statusCode === 403) return done(null, false);
+          if (error instanceof ApiError && error.statusCode === 403) {
+            logger.warn({ portal: req.loginIntent?.portal, mode: req.loginIntent?.mode, reason: error.message },
+              'School account rejected a verified Google sign-in');
+            return done(null, false);
+          }
           return done(error, null);
         }
       }
