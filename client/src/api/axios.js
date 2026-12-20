@@ -3,6 +3,7 @@ import { API_BASE_URL, REQUEST_TIMEOUT_MS } from './config.js';
 
 let inMemoryAccessToken = null;
 let refreshPromise = null;
+const credentialEndpoints = new Set(['/auth/login', '/auth/signup', '/auth/refresh', '/auth/logout']);
 let authHandlers = {
   onTokenRefreshed: null,
   onAuthFailure: null,
@@ -66,7 +67,7 @@ export function refreshAccessTokenSingleFlight() {
 }
 
 apiClient.interceptors.request.use((config) => {
-  if (inMemoryAccessToken) {
+  if (inMemoryAccessToken && !['/auth/login', '/auth/signup', '/auth/refresh'].includes(config.url?.split('?')[0])) {
     config.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
   return config;
@@ -77,21 +78,21 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     const status = error.response?.status;
-    const requestUrl = originalRequest?.url || '';
-
-    const isAuthBypassEndpoint =
-      requestUrl.includes('/auth/refresh') || requestUrl.includes('/auth/logout');
-
-    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthBypassEndpoint) {
+    const endpoint = originalRequest?.url?.split('?')[0];
+    const usedToken = originalRequest?.headers?.get('Authorization');
+    if (status === 401 && usedToken && originalRequest && !originalRequest._retry && !credentialEndpoints.has(endpoint)) {
       originalRequest._retry = true;
+      if (inMemoryAccessToken && usedToken !== `Bearer ${inMemoryAccessToken}`) {
+        return apiClient(originalRequest);
+      }
       try {
         const payload = await refreshAccessTokenSingleFlight();
         if (payload?.accessToken) {
           originalRequest.headers.Authorization = `Bearer ${payload.accessToken}`;
           return apiClient(originalRequest);
         }
-      } catch (refreshError) {
-        return Promise.reject(refreshError);
+      } catch {
+        // Preserve the error from the original protected endpoint.
       }
     }
 

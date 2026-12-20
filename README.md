@@ -75,6 +75,8 @@ npm run dev:server
 
 The auth callback uses `CLIENT_URL`. The school API can be tested independently with a Bearer token. The signed-in Owner and Learner portals use the school API.
 
+The Vite client sends password and refresh requests through its same-origin `/api` proxy by default. For a separate Google OAuth origin, set `VITE_GOOGLE_OAUTH_BASE_URL` to the API base on the host registered for `GOOGLE_CALLBACK_URL`. Provisioned accounts sign in with Google under their assigned portal. Existing passwords continue to work, and public password signup creates Learner accounts.
+
 ### 4. Server API
 
 Paths below use the `/api/v1` prefix. List routes accept `limit` (1–100) and an `after` cursor from `nextAfter`. Searchable lists also accept `q` (2–100 characters). IDs and decimal amounts are JSON strings. Workflow POSTs require an `Idempotency-Key`. A retry with the same key and payload returns the stored result. A changed payload with the same key returns `409`.

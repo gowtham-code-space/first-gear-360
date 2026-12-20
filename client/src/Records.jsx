@@ -246,7 +246,7 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
                   →
                 </button>
                 <button onClick={() => move(today)}>Today</button>
-              </>
+              </div>
             )
           )}
         </div>
