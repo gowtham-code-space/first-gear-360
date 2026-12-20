@@ -16,12 +16,17 @@ export async function listRows({ table, projection = sql`*`, search = [], scope 
 }
 
 export function audit(db, actor, table, id, operation) {
+  if (actor.tenantId) {
+    return db.$executeRaw(sql`INSERT INTO audit_logs (tenant_id,user_id,entity_type,entity_id,operation)
+      VALUES (${actor.tenantId},${actor.userId},${table},${id},${operation})`);
+  }
   return db.$executeRaw(sql`INSERT INTO audit_logs (user_id, entity_type, entity_id, operation)
     VALUES (${actor.userId}, ${table}, ${id}, ${operation})`);
 }
 
-export async function lockSchool(db) {
-  const school = await one(db, sql`SELECT id FROM school_settings WHERE id = 1 FOR UPDATE`);
+export async function lockSchool(db, tenantId) {
+  const scope = tenantId ? sql`tenant_id = ${tenantId}` : sql`id = 1`;
+  const school = await one(db, sql`SELECT id FROM school_settings WHERE ${scope} FOR UPDATE`);
   if (!school) throw new ApiError(503, 'School settings are unavailable');
 }
 

@@ -1,3 +1,4 @@
+import { instructorRouter } from '../feature/instructor/instructor.routes.js';
 import { Router } from 'express';
 import { env } from '../config/env.js';
 import { registerAdministration } from '../feature/administration/administration.routes.js';
@@ -37,6 +38,7 @@ export function createSchoolApiRouter() {
   };
 
   router.use(authenticate, loadMembership);
+  router.use('/instructor', instructorRouter());
   const api = { router, browse, catalog, command, searchLimiter };
   registerAdministration(api);
   registerAdmissions(api);

@@ -508,3 +508,29 @@ test('buildBreadcrumbs generates dynamic trails and excludes unauthorized module
     ['Dashboard'],
   );
 });
+
+test('breadcrumb actions return from a quiz, related record, edit, tab or profile', () => {
+  const calls = [];
+  const row = { id: 'TEST-1', name: 'Road signs' };
+  const trail = (modal, module = 'Practice') => buildBreadcrumbs({
+    module, modal, titles: { Practice: 'Practice Tests' },
+    go: (key) => calls.push(key),
+    closeModal: () => calls.push('close'),
+    show: (key, record, tab) => calls.push([key, record.id, tab]),
+  });
+  const quiz = trail({ k: 'Practice', row, quiz: true });
+  assert.deepEqual(quiz.map((x) => x.label), ['Dashboard', 'Practice Tests', 'Road signs', 'Quiz']);
+  quiz[0].onClick();
+  quiz[1].onClick();
+  quiz[2].onClick();
+  trail({ k: 'Practice', row, edit: true })[2].onClick();
+  trail({ k: 'Practice', row, tab: 'History' })[2].onClick();
+  trail({ k: 'Practice', row }, 'Dashboard')[1].onClick();
+  trail({ profile: true }, 'Dashboard')[0].onClick();
+  trail({ profile: true })[1].onClick();
+  assert.deepEqual(calls, [
+    'Dashboard', 'close', ['Practice', row.id, undefined],
+    ['Practice', row.id, undefined], ['Practice', row.id, 'Overview'],
+    'Practice', 'Dashboard', 'close',
+  ]);
+});

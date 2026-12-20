@@ -32,6 +32,7 @@ export function expand(d, k, x) {
         (y) => y.course === x.name && y.status === 'Active',
       ).length,
     };
+  if (k === 'Lessons' && d.profile && x.end) return x;
   if (k === 'Lessons')
     return {
       ...x,

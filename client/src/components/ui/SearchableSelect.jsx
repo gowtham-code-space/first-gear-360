@@ -1,5 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Search } from 'lucide-react';
+
+export const SEARCH_THRESHOLD = 10;
 
 /**
  * Dropdown that renders a native <select> for <= 10 options and switches to a
@@ -15,11 +18,12 @@ export function SearchableSelect({
   ariaLabel,
   id,
   className = '',
-  searchableThreshold = 10,
+  searchableThreshold = SEARCH_THRESHOLD,
+  allowLearnerId = false,
 }) {
   const generatedId = useId();
   const controlId = id || generatedId;
-  const containerRef = useRef(null);
+  const dialogRef = useRef(null);
   const triggerRef = useRef(null);
   const searchInputRef = useRef(null);
 
@@ -41,30 +45,30 @@ export function SearchableSelect({
   const filteredOptions = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) return normalizedOptions;
-    return normalizedOptions.filter((opt) =>
+    const matches = normalizedOptions.filter((opt) =>
       String(opt.label).toLowerCase().includes(term),
     );
-  }, [normalizedOptions, query]);
+    if (allowLearnerId && /^[1-9][0-9]{0,18}$/.test(term) &&
+        !normalizedOptions.some((opt) => opt.value === term)) {
+      matches.push({ value: term, label: 'Use learner ID ' + term });
+    }
+    return matches;
+  }, [normalizedOptions, query, allowLearnerId]);
 
   useEffect(() => {
-    if (!open) return;
-    searchInputRef.current?.focus();
+    if (!open || !isSearchable) return;
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    searchInputRef.current.focus();
+    return () => dialog.close();
+  }, [open, isSearchable]);
 
-    function handlePointerDown(event) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target)
-      ) {
-        setOpen(false);
-        setQuery('');
-      }
-    }
-
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-    };
-  }, [open]);
+  function dismiss() {
+    dialogRef.current?.close();
+    setOpen(false);
+    setQuery('');
+    triggerRef.current?.focus();
+  }
 
   if (!isSearchable) {
     return (
@@ -96,9 +100,7 @@ export function SearchableSelect({
     if (key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      setOpen(false);
-      setQuery('');
-      triggerRef.current.focus();
+      dismiss();
       return;
     }
     if (target === searchInputRef.current && key === 'Enter') {
@@ -109,7 +111,7 @@ export function SearchableSelect({
     }
     if (key !== 'ArrowDown' && key !== 'ArrowUp') return;
     event.preventDefault();
-    const options = [...containerRef.current.querySelectorAll('[role="option"]:enabled')];
+    const options = [...dialogRef.current.querySelectorAll('[role="option"]:enabled')];
     const index = options.indexOf(target);
     if (key === 'ArrowUp') {
       (options[index - 1] || searchInputRef.current).focus();
@@ -119,28 +121,18 @@ export function SearchableSelect({
   }
 
   function handleSelect(nextValue) {
+    dismiss();
     onChange?.(nextValue);
-    setOpen(false);
-    setQuery('');
-    triggerRef.current?.focus();
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="searchable relative w-full"
-      onKeyDown={handleKeys}
-      onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
-          setOpen(false);
-          setQuery('');
-        }
-      }}
-    >
+    <div className="searchable relative w-full">
       {required ? (
         <input
           tabIndex={-1}
           aria-hidden="true"
+          disabled={disabled}
+          onInvalid={() => triggerRef.current?.focus()}
           required
           value={value}
           onChange={() => {}}
@@ -154,16 +146,10 @@ export function SearchableSelect({
         type="button"
         disabled={disabled}
         aria-label={ariaLabel}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={open ? controlId + '-options' : undefined}
-        onClick={() => {
-          if (disabled) return;
-          setOpen((prev) => {
-            if (prev) setQuery('');
-            return !prev;
-          });
-        }}
+        aria-controls={open ? controlId + '-picker' : undefined}
+        onClick={() => setOpen(true)}
         className={`w-full justify-between text-left ${className}`.trim()}
       >
         <span className="truncate">
@@ -172,10 +158,31 @@ export function SearchableSelect({
         <ChevronDown size={16} className="shrink-0 text-muted-foreground" />
       </button>
 
-      {open ? (
-        <div
-          className="absolute left-0 right-0 z-50 mt-1 rounded-md border border-border bg-surface p-1.5 shadow-sm"
+      {open && createPortal(
+        <dialog
+          ref={dialogRef}
+          id={controlId + '-picker'}
+          className="option-picker"
+          aria-label={ariaLabel || placeholder}
+          onKeyDown={handleKeys}
+          onCancel={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            dismiss();
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (event.target === event.currentTarget) {
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (event.clientX < rect.left || event.clientX > rect.right ||
+                  event.clientY < rect.top || event.clientY > rect.bottom) dismiss();
+            }
+          }}
         >
+          <div className="row">
+            <h2>{ariaLabel || placeholder}</h2>
+            <button type="button" onClick={dismiss}>Close</button>
+          </div>
           <div className="relative mb-1.5 flex items-center">
             <Search
               size={14}
@@ -188,6 +195,7 @@ export function SearchableSelect({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search…"
               aria-label="Filter options"
+              aria-controls={controlId + '-options'}
               className="w-full rounded-md border border-border bg-input py-1.5 pl-8 pr-2.5 text-sm text-foreground"
             />
           </div>
@@ -228,8 +236,9 @@ export function SearchableSelect({
               })
             )}
           </div>
-        </div>
-      ) : null}
+        </dialog>,
+        document.body,
+      )}
     </div>
   );
 }

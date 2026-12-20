@@ -211,7 +211,7 @@ export function buildBreadcrumbs({
   show,
   closeModal,
 }) {
-  const hasModal = Boolean(modal && !modal.profile && permit(modal.k));
+  const hasModal = Boolean(modal && (modal.profile || permit(modal.k)));
   const items = [
     {
       label: 'Dashboard',
@@ -226,6 +226,7 @@ export function buildBreadcrumbs({
     });
   }
   if (!hasModal) return items;
+  if (modal.profile) return [...items, { label: 'Profile' }];
 
   if (modal.k !== module) {
     items.push({

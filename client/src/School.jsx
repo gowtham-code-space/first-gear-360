@@ -1,3 +1,5 @@
+import { InstructorEditor, InstructorProfile, ReportAttachment } from './Instructor';
+import { instructorCommand, instructorError, loadInstructor } from './api/instructor';
 import { AccountantDashboard, InvoiceLines } from './Accountant';
 import { loadFinance, saveFinance, financeError, markRead } from './api/accountant';
 import { reminders } from './reminders';
@@ -39,6 +41,7 @@ import {
   instructorReportedVehicles,
   buildBreadcrumbs,
 } from './operations';
+import { SearchableSelect } from './components/ui/SearchableSelect';
 import { Breadcrumbs } from './components/ui/Breadcrumbs';
 import { Editor, Quiz, Modal, label } from './Editor';
 import { Insights, Stats, Bars, LessonCredits } from './Insights';
@@ -53,8 +56,7 @@ import {
   heading,
 } from './RecordTable';
 const key = 'firstgear-demo-v1',
-  learner = 'Anaya Patil',
-  teacher = 'Meera Joshi';
+  learner = 'Anaya Patil';
 const validModules = Object.keys(fields).concat('Reports');
 const icons = {
   Dashboard: gauge,
@@ -105,42 +107,29 @@ function scope(data, role) {
     d.Notifications = data.Notifications.filter((x) =>
       ['Invoices', 'Payments'].includes(x.related),
     );
-  if (role === 'Instructor') {
-    d.Lessons = data.Lessons.filter((x) => x.instructor === teacher);
-    d.Learners = data.Learners.filter(
-      (x) =>
-        x.instructor === teacher || d.Lessons.some((y) => y.learner === x.name),
-    );
-    d.Progress = data.Progress.filter((x) =>
-      d.Learners.some((y) => y.name === x.learner),
-    );
-    d.Instructors = data.Instructors.filter((x) => x.name === teacher);
-    d.Feedback = data.Feedback.filter((x) => x.instructor === teacher);
-    d.Notifications = data.Notifications.filter((x) =>
-      d.Learners.some((y) => y.name === x.learner),
-    );
-  }
   return d;
 }
 export default function School() {
   const { user } = useAuth();
-  const finance = getUserRoleConfig(user)?.appRole === 'Accountant';
-  return <Workspace key={user?.id + ':' + finance} finance={finance} />;
+  const role = getUserRoleConfig(user)?.appRole || 'Learner';
+  return <Workspace key={user?.id + ':' + role} role={role} />;
 }
 
-function Workspace({ finance }) {
+function Workspace({ role }) {
+  const finance = role === 'Accountant';
+  const instructor = role === 'Instructor';
+  const remote = finance || instructor;
   const menuButton = useRef(null);
   const sidebar = useRef(null);
   const { roleSlug, module: rawModule = 'Dashboard' } = useParams(),
     nav = useNavigate(),
     auth = useAuth();
   const roleConfig = getUserRoleConfig(auth.user);
-  const role = roleConfig?.appRole || 'Learner';
   const module =
     validModules.find(
       (name) => name.toLowerCase() === String(rawModule).toLowerCase(),
     ) || 'Dashboard';
-  const [data, set] = useState(() => finance ? null : load()),
+  const [data, set] = useState(() => remote ? null : load()),
     [loadError, fail] = useState(''),
     [reload, retry] = useState(0),
     [modal, open] = useState(null),
@@ -156,14 +145,15 @@ function Workspace({ finance }) {
     }
   }, [toast]);
   useEffect(() => {
-    if (!finance) return;
+    if (!remote) return;
     const request = new AbortController();
     fail('');
-    loadFinance(request.signal).then(set).catch((e) => {
-      if (!request.signal.aborted) fail(financeError(e));
+    const fetchRecords = instructor ? loadInstructor : loadFinance;
+    fetchRecords(request.signal).then(set).catch((e) => {
+      if (!request.signal.aborted) fail(instructor ? instructorError(e) : financeError(e));
     });
     return () => request.abort();
-  }, [finance, reload]);
+  }, [instructor, remote, reload]);
 
   useEffect(() => {
     if (mobile && sidebar.current) sidebar.current.querySelector('button')?.focus();
@@ -178,15 +168,15 @@ function Workspace({ finance }) {
         <p role="alert">{loadError}</p>
         <button onClick={() => retry(reload + 1)}>Retry</button>
         <button onClick={() => auth.logout()}>Log out</button>
-      </> : <p role="status">Loading accounting records...</p>}
+      </> : <p role="status">Loading {instructor ? 'instructor' : 'accounting'} records...</p>}
     </main>
   );
-  const notices = finance ? [] : reminders(data),
+  const notices = remote ? [] : reminders(data),
     withAlerts = {
       ...data,
       Notifications: [...data.Notifications, ...notices],
     },
-    d = scope(withAlerts, role),
+    d = instructor ? data : scope(withAlerts, role),
     allowed = [
       'Dashboard',
       'Notifications',
@@ -234,11 +224,8 @@ function Workspace({ finance }) {
         row: {
           ...row,
           ...(role === 'Learner' ? { learner } : {}),
-          ...(role === 'Instructor' && ['Lessons', 'Progress'].includes(k)
-            ? { instructor: teacher }
-            : {}),
         },
-        requestId: finance ? crypto.randomUUID() : undefined,
+        requestId: remote ? crypto.randomUUID() : undefined,
         edit: true,
       });
   function commit(next) {
@@ -270,21 +257,48 @@ function Workspace({ finance }) {
     }
   }
 
+  async function refreshInstructor(k, id) {
+    open(null);
+    try {
+      const next = await loadInstructor();
+      set(next);
+      tell('Saved');
+      const saved = next[k].find((x) => x.id === String(id));
+      if (saved) show(k, saved);
+    } catch (error) {
+      fail('Saved, but the refresh failed. ' + instructorError(error));
+    }
+  }
+
+  async function reviewFeedback(row) {
+    try {
+      await instructorCommand('/feedback/' + row.id + '/review', { status: 'reviewed' }, crypto.randomUUID());
+      await refreshInstructor('Feedback', row.id);
+    } catch (error) {
+      alert(instructorError(error));
+    }
+  }
+
   async function readAlerts(rows) {
     try {
       for (const row of rows) {
-        if (row.status !== 'Read' && !row.preview) await markRead(row.id);
+        if (row.status === 'Read' || row.preview) continue;
+        if (instructor) await instructorCommand('/notifications/' + row.id + '/read', {}, crypto.randomUUID());
+        else await markRead(row.id);
       }
       const ids = new Set(rows.map((x) => x.id));
       set({ ...data, Notifications: data.Notifications.map((x) =>
         ids.has(x.id) ? { ...x, status: 'Read' } : x) });
       open(null);
     } catch (error) {
-      alert(financeError(error));
+      alert(instructor ? instructorError(error) : financeError(error));
     }
   }
 
   function submit(k, row) {
+    if (instructor) {
+      throw Error('Use the instructor editor to update this record.');
+    }
     if (finance && k === 'Notifications') {
       if (row.id) return readAlerts([row]);
       const preview = { ...row, preview: true, id: crypto.randomUUID() };
@@ -370,7 +384,7 @@ function Workspace({ finance }) {
 
     const instructorLearner = role === 'Instructor' && k === 'Learners';
     const tabs = instructorLearner
-      ? ['Overview', 'Review']
+      ? ['Overview', 'Lessons', 'Review']
       : [
         'Overview',
         ...related.filter((t) =>
@@ -382,6 +396,7 @@ function Workspace({ finance }) {
       ];
     const sourceTab = instructorLearner && tab === 'Review' ? 'Progress' : tab;
     const rows = d[sourceTab]?.filter((y) =>
+      instructorLearner ? y.learnerId === r.id :
       k === 'Invoices'
         ? y.invoice === r.id
         : k === 'Fines'
@@ -396,7 +411,7 @@ function Workspace({ finance }) {
               : expand(d, sourceTab, y).learner === name,
     );
     const hidden = [
-      'dbId', 'learnerId', 'preview',
+      'dbId', 'learnerId', 'preview', 'lessonId', 'scores', 'hasFile',
       'history',
       'files',
       'fileNames',
@@ -444,7 +459,10 @@ function Workspace({ finance }) {
             {k === 'Progress' && (
               <Bars
                 title="Instructor assessment · out of 5"
-                values={Object.fromEntries(
+                values={instructor ? Object.fromEntries(
+                  d.skills.filter((skill) => x.scores[skill.id] != null)
+                    .map((skill) => [skill.name, x.scores[skill.id]]),
+                ) : Object.fromEntries(
                   fields.Progress.split(' ')
                     .slice(3, 12)
                     .map((f) => [label(f), x[f]]),
@@ -482,18 +500,23 @@ function Workspace({ finance }) {
                   </div>
                 ))}
             </dl>
+            {instructor && k === 'Maintenance' && r.hasFile && <ReportAttachment id={r.id} />}
             {finance && k === 'Invoices' && <InvoiceLines id={r.dbId} />}
-            {k === 'Notifications' && (
+            {!instructor && k === 'Notifications' && (
               <p>
                 Preview only · {d.Settings[0].channels} · {x.message}
               </p>
             )}
             <footer>
+              {instructor && k === 'Feedback' && r.status === 'Submitted' && (
+                <button onClick={() => reviewFeedback(r)}>Mark reviewed</button>
+              )}
               {can(k) &&
+                !(instructor && k === 'Maintenance' && ['Completed', 'Cancelled'].includes(r.status)) &&
                 !(finance && k === 'Invoices' && !['Unpaid', 'Draft', 'Overdue'].includes(r.status)) &&
                 !(finance && k === 'Expenses' && r.category === 'Instructor wages') &&
                 !['Payments', 'Enrollments', 'Notifications'].includes(k) &&
-                !(k === 'Lessons' && !active(r)) && (
+                !(k === 'Lessons' && !active(r) && !instructor) && (
                   <button onClick={() => edit(k, r)}>Edit</button>
                 )}
               {k === 'Enquiries' && r.status !== 'Enrolled' && can('Trials') && (
@@ -530,23 +553,8 @@ function Workspace({ finance }) {
                   </button>
                 )}
               {instructorLearner && can('Progress') && (
-                <button
-                  className="primary"
-                  onClick={() =>
-                    edit('Progress', {
-                      learner: name,
-                      instructor: teacher,
-                      date:
-                        d.Lessons.find(
-                          (y) =>
-                            y.learner === name &&
-                            y.instructor === teacher &&
-                            y.status === 'Completed',
-                        )?.date || day(),
-                    })
-                  }
-                >
-                  Review
+                <button className="primary" onClick={() => edit('Progress', { learnerId: r.id, learner: name })}>
+                  Assess skills
                 </button>
               )}
               {k === 'Learners' && can('Lessons') && role !== 'Instructor' && (
@@ -575,7 +583,7 @@ function Workspace({ finance }) {
                   </button>
                 </>
               )}
-              {k === 'Lessons' && active(r) && can(k) && (
+              {!instructor && k === 'Lessons' && active(r) && can(k) && (
                 <>
                   <button
                     onClick={() => edit(k, { ...r, status: 'Rescheduled' })}
@@ -617,11 +625,12 @@ function Workspace({ finance }) {
                 </>
               )}
               {k === 'Lessons' &&
-                r.status === 'Completed' &&
+                r.status === 'Completed' && (!instructor || r.learnerId) &&
                 can('Progress') && (
                   <button
                     onClick={() =>
                       edit('Progress', {
+                        ...(instructor ? { lessonId: r.id, learnerId: r.learnerId } : {}),
                         learner: name,
                         instructor: r.instructor,
                         date: r.date,
@@ -631,6 +640,10 @@ function Workspace({ finance }) {
                     Assess skills
                   </button>
                 )}
+              {instructor && k === 'Lessons' && r.vehicle &&
+                !['Cancelled', 'Late Cancelled', 'Rescheduled', 'No Show'].includes(r.status) && (
+                <button onClick={() => edit('Maintenance', { lessonId: r.id })}>Report vehicle issue</button>
+              )}
               {k === 'RTO' && (
                 <p>
                   Application{' '}
@@ -705,7 +718,7 @@ function Workspace({ finance }) {
               )}
               {k === 'Notifications' && (
                 <>
-                  <button onClick={() => action(k, { ...r, status: 'Read' })}>
+                  <button onClick={() => instructor ? readAlerts([r]) : action(k, { ...r, status: 'Read' })}>
                     Mark read
                   </button>
                   {permit(r.related) && (
@@ -761,6 +774,13 @@ function Workspace({ finance }) {
       </>
     );
   }
+  const trail = (
+    <Breadcrumbs
+      items={buildBreadcrumbs({
+        module, modal, titles, permit, go, show, closeModal: () => open(null),
+      })}
+    />
+  );
   return (
     <>
       {mobile && (
@@ -863,17 +883,7 @@ function Workspace({ finance }) {
           </button>
         </header>
         <main key={role + module}>
-          <Breadcrumbs
-            items={buildBreadcrumbs({
-              module,
-              modal,
-              titles,
-              permit,
-              go,
-              show,
-              closeModal: () => open(null),
-            })}
-          />
+          {!modal && trail}
           <div className="row">
             <h1>{titles[module] || module}</h1>
             {module === 'Dashboard' &&
@@ -897,11 +907,6 @@ function Workspace({ finance }) {
                       ...(module === 'Invoices'
                         ? { gst: data.Settings[0].gst }
                         : {}),
-                      ...(role === 'Instructor'
-                        ? module === 'Maintenance'
-                          ? { reporter: teacher }
-                          : { instructor: teacher }
-                        : {}),
                     })
                   }
                 >
@@ -910,7 +915,7 @@ function Workspace({ finance }) {
                     ? 'booking'
                     : {
                       RTO: 'RTO test',
-                      Maintenance: 'repair',
+                      Maintenance: instructor ? 'vehicle report' : 'repair',
                       Progress: 'assessment',
                       Practice: 'test',
                       Feedback: 'review',
@@ -933,15 +938,12 @@ function Workspace({ finance }) {
                 />
               )}
               {module === 'Reports' && (
-                <select
+                <SearchableSelect
                   value={listKey}
-                  aria-label="Report"
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  {reportKeys.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
+                  ariaLabel="Report"
+                  options={reportKeys}
+                  onChange={choose}
+                />
               )}
               {module === 'Maintenance' && (
                 <>
@@ -952,20 +954,20 @@ function Workspace({ finance }) {
                       ).length,
                       'Open repairs': d.Maintenance.filter(active).length,
                       'Service due within 7 days': d.Vehicles.filter(
-                        (x) => x.service <= day(7),
+                        (x) => x.service && x.service <= day(7),
                       ).length,
                       'Maintenance costs': money(
                         sum(d.Maintenance, (x) => x.cost),
                       ),
                     }}
                   />
-                  <button
+                  {!instructor && <button
                     onClick={() =>
                       edit('Maintenance', {
                         vehicle: 'Car 7',
                         time: '06:15',
                         issue: 'Engine fault',
-                        reporter: teacher,
+                        reporter: 'Meera Joshi',
                         mechanic: 'Raj',
                         cost: 0,
                         status: 'Breakdown',
@@ -973,7 +975,7 @@ function Workspace({ finance }) {
                     }
                   >
                     Simulate Car 7 breakdown · 06:15
-                  </button>
+                  </button>}
                 </>
               )}
               {module === 'Progress' && (
@@ -1033,7 +1035,7 @@ function Workspace({ finance }) {
               {module === 'Notifications' && (
                 <button
                   onClick={() =>
-                    finance ? readAlerts(d.Notifications) : commit({
+                    remote ? readAlerts(d.Notifications) : commit({
                       ...data,
                       Notifications: withAlerts.Notifications.map((x) =>
                         d.Notifications.includes(x)
@@ -1063,6 +1065,7 @@ function Workspace({ finance }) {
       </div>
       {modal && (
         <Modal
+          navigation={trail}
           key={modal.k + String(modal.edit) + modal.row?.id}
           title={
             modal.profile
@@ -1077,6 +1080,7 @@ function Workspace({ finance }) {
                 <strong>{auth.user.name}</strong> · {role}
               </p>
               {auth.user.email && <p>{auth.user.email}</p>}
+              {instructor && <InstructorProfile data={d} />}
               <button
                 disabled={loggingOut}
                 onClick={async () => {
@@ -1092,6 +1096,8 @@ function Workspace({ finance }) {
                 {loggingOut ? 'Logging out...' : 'Log out'}
               </button>
             </>
+          ) : modal.edit && instructor ? (
+            <InstructorEditor data={d} modal={modal} onSaved={refreshInstructor} />
           ) : modal.edit ? (
             <Editor
               d={data}

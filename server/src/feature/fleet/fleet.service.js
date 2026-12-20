@@ -11,19 +11,22 @@ export async function vehicleDocument(db, actor, body, vehicleId) {
 }
 
 export async function vehicleBreakdown(db, actor, body, vehicleId) {
-  await lockSchool(db);
-  const vehicle = await requireRow(db, 'vehicles', vehicleId);
+  await lockSchool(db, actor.tenantId);
+  const vehicle = await requireRow(db, 'vehicles', vehicleId, Boolean(actor.tenantId));
+  if (actor.tenantId && vehicle.tenant_id !== actor.tenantId) throw ApiError.notFound('Vehicle not found');
+  const tenant = actor.tenantId ? { tenant_id: actor.tenantId } : {};
   if (['breakdown', 'inactive'].includes(vehicle.status)) throw ApiError.conflict('Vehicle is already unavailable');
   const now = new Date();
   const breakdownId = await insert(db, 'breakdowns', {
-    vehicle_id: vehicleId, reported_by: actor.userId, reported_at: now, ...body,
+    ...tenant, vehicle_id: vehicleId, reported_by: actor.userId, reported_at: now, ...body,
   });
   const lessons = await db.$queryRaw(sql`SELECT id FROM lessons WHERE vehicle_id = ${vehicleId}
+    ${actor.tenantId ? sql`AND tenant_id=${actor.tenantId}` : sql``}
     AND ends_at > ${now} AND status IN ('scheduled','confirmed')`);
   for (const lesson of lessons) {
     await update(db, 'lessons', lesson.id, { status: 'needs_reschedule' });
     await insert(db, 'breakdown_affected_lessons', {
-      breakdown_id: breakdownId, lesson_id: lesson.id, resolution_status: 'needs_reschedule',
+      ...tenant, breakdown_id: breakdownId, lesson_id: lesson.id, resolution_status: 'needs_reschedule',
     });
   }
   await update(db, 'vehicles', vehicleId, { status: 'breakdown' });

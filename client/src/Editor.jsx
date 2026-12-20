@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { fields, docs, list, find, day, statuses, roles, money } from './model';
-import { SearchableSelect } from './components/ui/SearchableSelect';
+import { SEARCH_THRESHOLD, SearchableSelect } from './components/ui/SearchableSelect';
 import {
   course,
   credits,
@@ -28,7 +28,7 @@ export const label = (f) =>
     learningType: 'Learning Type',
     repairCost: 'Repair Cost (₹)',
   })[f] || f.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase());
-export function Modal({ title, close, children }) {
+export function Modal({ title, navigation, close, children }) {
   const ref = useRef();
   useEffect(() => {
     const el = ref.current;
@@ -38,7 +38,10 @@ export function Modal({ title, close, children }) {
   return (
     <dialog aria-label={title} ref={ref} onCancel={close}>
       <div className="row">
-        <h2>{title}</h2>
+        <div className="dialog-heading">
+          {navigation}
+          <h2>{title}</h2>
+        </div>
         <button aria-label="Close" onClick={close}>
           ×
         </button>
@@ -503,7 +506,7 @@ export function Editor({ d, visible, k, row, submit, role }) {
             <label key={f}>
               {label(f)}
               {props.required && !props.disabled && <span aria-hidden="true"> *</span>}
-              {finance && f === 'learner' ? (
+              {finance && f === 'learner' && opts.length <= SEARCH_THRESHOLD ? (
                 <>
                   <input {...props} list="finance-learners" placeholder="Learner name or ID" />
                   <datalist id="finance-learners">
@@ -511,52 +514,34 @@ export function Editor({ d, visible, k, row, submit, role }) {
                   </datalist>
                 </>
               ) : opts ? (
-                role === 'Learner' || instructorProgress ? (
-                  <SearchableSelect
-                    value={props.value}
-                    disabled={props.disabled}
-                    required={props.required}
-                    searchableThreshold={instructorProgress ? 0 : 10}
-                    ariaLabel={label(f)}
-                    onChange={(nextValue) => update(f, nextValue)}
-                    options={[
-                      ...(optional.includes(f)
-                        ? [{ value: '', label: 'None' }]
-                        : []),
-                      ...[
-                        ...new Set([
-                          ...opts,
-                          ...(props.value ? [props.value] : []),
-                        ]),
-                      ].map((v) => ({
-                        value: v,
-                        label:
-                          v +
-                          (f === 'invoice'
-                            ? ' · ' +
-                              d.Invoices.find((x) => x.id === v)?.learner
-                            : ''),
-                      })),
-                    ]}
-                  />
-                ) : (
-                  <select {...props}>
-                    {optional.includes(f) && <option value="">None</option>}
-                    {[
+                <SearchableSelect
+                  value={props.value}
+                  disabled={props.disabled}
+                  required={props.required}
+                  searchableThreshold={instructorProgress ? 0 : undefined}
+                  allowLearnerId={finance && f === 'learner'}
+                  ariaLabel={label(f)}
+                  onChange={(nextValue) => update(f, nextValue)}
+                  options={[
+                    ...(optional.includes(f)
+                      ? [{ value: '', label: 'None' }]
+                      : []),
+                    ...[
                       ...new Set([
                         ...opts,
                         ...(props.value ? [props.value] : []),
                       ]),
-                    ].map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                        {f === 'invoice'
-                          ? ' · ' + d.Invoices.find((x) => x.id === v)?.learner
-                          : ''}
-                      </option>
-                    ))}
-                  </select>
-                )
+                    ].map((v) => ({
+                      value: v,
+                      label:
+                        v +
+                        (f === 'invoice'
+                          ? ' · ' +
+                            d.Invoices.find((x) => x.id === v)?.learner
+                          : ''),
+                    })),
+                  ]}
+                />
               ) : (
                 <input
                   {...props}
