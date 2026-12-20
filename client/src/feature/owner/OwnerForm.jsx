@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../../components/ui/SearchableSelect';
 import { useEffect, useRef, useState } from 'react';
 import { loadOwnerLists, ownerError, saveOwner } from './owner.api.js';
 
@@ -70,6 +71,11 @@ function OwnerField({ field, value, onChange, data, values }) {
       <input type="checkbox" checked={value} onChange={(event) => onChange(event.target.checked)} />
     ) : field.type === 'file' ? (
       <input type="file" required accept="application/pdf,image/png,image/jpeg" onChange={(event) => onChange(event.target.files[0])} />
+    ) : field.resource && data.school ? (
+      <SearchableSelect ariaLabel={field.label} required={!field.optional} value={value} onChange={onChange}
+        options={[{value:'', label:field.optional ? 'None' : 'Select'}, ...options.map(([id, label]) => ({
+          value:id, label:label + ' / #' + id,
+        }))]} />
     ) : field.choices || field.resource ? (
       <select {...props}>
         <option value="">{field.optional ? '—' : 'Select'}</option>

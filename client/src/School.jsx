@@ -1,3 +1,6 @@
+import { ReceptionistRecord } from './Receptionist';
+import { loadReceptionist } from './api/receptionist';
+import { ownerError, saveOwner } from './feature/owner/owner.api';
 import { InstructorEditor, InstructorProfile, ReportAttachment } from './Instructor';
 import { instructorCommand, instructorError, loadInstructor } from './api/instructor';
 import { AccountantDashboard, InvoiceLines } from './Accountant';
@@ -118,7 +121,8 @@ export default function School() {
 function Workspace({ role }) {
   const finance = role === 'Accountant';
   const instructor = role === 'Instructor';
-  const remote = finance || instructor;
+  const reception = role === 'Receptionist';
+  const remote = finance || instructor || reception;
   const menuButton = useRef(null);
   const sidebar = useRef(null);
   const { roleSlug, module: rawModule = 'Dashboard' } = useParams(),
@@ -148,12 +152,12 @@ function Workspace({ role }) {
     if (!remote) return;
     const request = new AbortController();
     fail('');
-    const fetchRecords = instructor ? loadInstructor : loadFinance;
+    const fetchRecords = reception ? loadReceptionist : instructor ? loadInstructor : loadFinance;
     fetchRecords(request.signal).then(set).catch((e) => {
-      if (!request.signal.aborted) fail(instructor ? instructorError(e) : financeError(e));
+      if (!request.signal.aborted) fail(reception ? ownerError(e) : instructor ? instructorError(e) : financeError(e));
     });
     return () => request.abort();
-  }, [instructor, remote, reload]);
+  }, [instructor, reception, remote, reload]);
 
   useEffect(() => {
     if (mobile && sidebar.current) sidebar.current.querySelector('button')?.focus();
@@ -168,7 +172,7 @@ function Workspace({ role }) {
         <p role="alert">{loadError}</p>
         <button onClick={() => retry(reload + 1)}>Retry</button>
         <button onClick={() => auth.logout()}>Log out</button>
-      </> : <p role="status">Loading {instructor ? 'instructor' : 'accounting'} records...</p>}
+      </> : <p role="status">Loading {reception ? 'receptionist' : instructor ? 'instructor' : 'accounting'} records...</p>}
     </main>
   );
   const notices = remote ? [] : reminders(data),
@@ -187,7 +191,7 @@ function Workspace({ role }) {
       permit(k) &&
       !['Dashboard', 'Attempts', 'Reports'].includes(k) &&
       (role === 'Owner' ||
-        (role === 'Receptionist' && k !== 'Vehicles') ||
+        (reception && !['Vehicles', 'Feedback'].includes(k)) ||
         role === 'Accountant' ||
         role === 'Mechanic' ||
         (role === 'Instructor' &&
@@ -258,6 +262,19 @@ function Workspace({ role }) {
     }
   }
 
+  async function refreshReception(k, id) {
+    open(null);
+    try {
+      const next = await loadReceptionist();
+      set(next);
+      tell('Saved');
+      const updated = next[k]?.find(x => x.id === id);
+      if (updated) show(k, updated);
+    } catch (e) {
+      fail('Saved, but the refresh failed. ' + ownerError(e));
+    }
+  }
+
   async function refreshInstructor(k, id) {
     open(null);
     try {
@@ -284,7 +301,8 @@ function Workspace({ role }) {
     try {
       for (const row of rows) {
         if (row.status === 'Read' || row.preview) continue;
-        if (instructor) await instructorCommand('/notifications/' + row.id + '/read', {}, crypto.randomUUID());
+        if (reception) await saveOwner({path:'/notifications/' + row.id + '/read'}, {}, crypto.randomUUID());
+        else if (instructor) await instructorCommand('/notifications/' + row.id + '/read', {}, crypto.randomUUID());
         else await markRead(row.id);
       }
       const ids = new Set(rows.map((x) => x.id));
@@ -292,7 +310,7 @@ function Workspace({ role }) {
         ids.has(x.id) ? { ...x, status: 'Read' } : x) });
       open(null);
     } catch (error) {
-      alert(instructor ? instructorError(error) : financeError(error));
+      alert(reception ? ownerError(error) : instructor ? instructorError(error) : financeError(error));
     }
   }
 
@@ -1056,6 +1074,12 @@ function Workspace({ role }) {
                 <Records
                   key={listKey}
                   k={listKey}
+                  tableColumns={reception ? {
+                    Vehicles: ['id','name','registration','type','currentStatus','assignedInstructor','assignedLearner','slotTiming','lessonStatus'],
+                    Invoices: ['reference','learner','due','total','paid','balance','status','date'],
+                    Learners: ['code','name','course','instructor','status','phone','verified'],
+                    Notifications: ['message','date','status'],
+                  }[listKey] : undefined}
                   {...{ d, role, show, edit, can }}
                 />
               )}
@@ -1096,6 +1120,8 @@ function Workspace({ role }) {
                 {loggingOut ? 'Logging out...' : 'Log out'}
               </button>
             </>
+          ) : reception ? (
+            <ReceptionistRecord modal={modal} data={d} show={show} close={() => open(null)} onSaved={refreshReception} />
           ) : modal.edit && instructor ? (
             <InstructorEditor data={d} modal={modal} onSaved={refreshInstructor} />
           ) : modal.edit ? (

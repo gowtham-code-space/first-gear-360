@@ -1,3 +1,4 @@
+import { getFrontDesk } from '../feature/receptionist/workspace.js';
 import { instructorRouter } from '../feature/instructor/instructor.routes.js';
 import { Router } from 'express';
 import { env } from '../config/env.js';
@@ -41,6 +42,7 @@ export function createSchoolApiRouter() {
 
   router.use(authenticate, loadMembership);
   router.use('/instructor', instructorRouter());
+  router.get('/receptionist/workspace', getFrontDesk);
   const api = { router, browse, catalog, command, searchLimiter };
   registerAdministration(api);
   registerAdmissions(api);
