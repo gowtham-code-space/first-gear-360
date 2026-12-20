@@ -54,8 +54,10 @@ export function refreshAccessTokenSingleFlight() {
         return payload;
       })
       .catch((error) => {
-        setAccessToken(null);
-        authHandlers.onAuthFailure?.(error);
+        if ([401, 403].includes(error.response?.status)) {
+          setAccessToken(null);
+          authHandlers.onAuthFailure?.(error);
+        }
         throw error;
       })
       .finally(() => {

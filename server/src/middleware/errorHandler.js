@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
+import { isDatabaseUnavailable } from '../db/database-errors.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendError, sendValidationError } from '../utils/response.js';
 
@@ -42,6 +43,10 @@ function normalizeError(err) {
 
   if (err?.message === 'Not allowed by CORS') {
     return ApiError.forbidden('Origin is not allowed by CORS policy');
+  }
+
+  if (isDatabaseUnavailable(err)) {
+    return new ApiError(503, 'Database temporarily unavailable. Please try again.');
   }
 
   // Prisma known request errors
