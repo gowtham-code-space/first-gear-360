@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { z } from 'zod';
 import { createApp } from '../src/app.js';
+import { authService } from '../src/feature/auth/auth.service.js';
 import { ROLES } from '../src/constants/roles.js';
 import { authenticate, authorize } from '../src/middleware/auth.js';
 import { createRateLimiter } from '../src/middleware/rateLimiter.js';
@@ -79,6 +80,20 @@ test('Global error handling formats 404 and unexpected errors cleanly', async ()
     assert.equal(res.status, 404);
     assert.equal(body.success, false);
     assert.match(body.message, /Route not found/);
+  });
+});
+
+test('TiDB pool failure returns 503 and keeps the refresh cookie for a retry', async (context) => {
+  const failure = Object.assign(new Error('Pool failure: connect EACCES'), {
+    code: 'P2010', meta: { driverAdapterError: { cause: { originalCode: '45028' } } },
+  });
+  context.mock.method(authService, 'refreshSession', async () => { throw failure; });
+  await withServer(createApp(), async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/v1/auth/refresh`, { method: 'POST' });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('set-cookie'), null);
+    const body = await response.json();
+    assert.equal(body.message, 'Database temporarily unavailable. Please try again.');
   });
 });
 

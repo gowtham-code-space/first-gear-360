@@ -95,7 +95,8 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const helpDialogRef = useRef(null);
 
-  const [portalGroup, setPortalGroup] = useState('learners');
+  const [portalGroup, setPortalGroup] = useState(() =>
+    PORTAL_GROUPS.find((group) => group.backendPortal === params.get('portal'))?.id || 'learners');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');

@@ -5,6 +5,7 @@ import {
   instructorLeaveBody,
   instructorAttendanceCreateBody,
   lessonBookBody,
+  learnerSlotsQuery,
   lessonRescheduleBody,
   lessonStatusBody,
 } from './scheduling.validation.js';
@@ -37,11 +38,13 @@ export function registerScheduling({ router, catalog, browse, command }) {
   });
   browse('/lessons', staffRead, lessonsResource);
   router.get('/lesson-resources', requirePermission(calendar, 'learning.read_own'), controllers.bookingResources);
+  router.get('/lesson-slots', requirePermission('learning.read_own'),
+    validate({ query: learnerSlotsQuery }), controllers.learnerSlots);
   router.get('/enrollments/:id/lesson-credits',
     requirePermission(calendar, 'admissions.manage', 'learning.read_own'),
     validate({ params }), controllers.creditBalance);
   command('/lessons', [calendar, 'learning.read_own'], lessonBookBody, controllers.lessonBook);
-  command('/lessons/:id/reschedule', calendar, lessonRescheduleBody, controllers.lessonReschedule);
+  command('/lessons/:id/reschedule', [calendar, 'learning.read_own'], lessonRescheduleBody, controllers.lessonReschedule);
   command('/lessons/:id/status', [calendar, 'learning.record', 'learning.read_own'], lessonStatusBody, controllers.lessonStatus);
 }
 import { requirePermission } from '../../middleware/membership.js';

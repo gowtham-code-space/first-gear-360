@@ -117,7 +117,7 @@ export function LessonCredits({ values }) {
         },
         'Booking availability': {
           'Available to book': available,
-          'Total purchased': purchased + extra,
+          'Total purchased': typeof purchased === 'number' && typeof extra === 'number' ? purchased + extra : '—',
         },
       }}
     />
@@ -156,7 +156,7 @@ export function Overview({ groups, title = 'School overview', first }) {
     </section>
   );
 }
-export function Insights({ d, role, show, go, reports }) {
+export function Insights({ d, role, show, go, permit, reports }) {
   const [range, set] = useState('This month'),
     [custom, change] = useState([day(-7), day()]);
   const [from, to] = period(range, custom),
@@ -398,7 +398,7 @@ export function Insights({ d, role, show, go, reports }) {
         />
         {role === 'Owner' && !reports && (
           <>
-            {queue('Today’s schedule', 'Lessons', today)}
+            {permit('Lessons') && queue('Today’s schedule', 'Lessons', today)}
             {queue(
               'Recent enrollments',
               'Enrollments',

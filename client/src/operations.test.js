@@ -247,6 +247,17 @@ test('accountant role excludes Payroll and Reports while keeping finance modules
   assert.equal(roles.Owner.includes('Reports'), true);
   assert.equal(roles.Owner.includes('Payroll'), true);
 });
+test('owner keeps Vehicles and loses only the requested workspace modules', () => {
+  for (const module of ['Enquiries', 'Trials', 'Lessons', 'Progress', 'Practice', 'Questions', 'Attempts', 'Maintenance', 'Fines']) {
+    assert.equal(roles.Owner.includes(module), false, module);
+  }
+  for (const module of ['Vehicles', 'Instructors', 'Learners', 'Courses', 'Enrollments', 'Reports']) {
+    assert.equal(roles.Owner.includes(module), true, module);
+  }
+  assert.ok(roles.Receptionist.split(' ').includes('Enquiries'));
+  assert.ok(roles.Instructor.split(' ').includes('Maintenance'));
+  assert.ok(roles.Learner.split(' ').includes('Practice'));
+});
 test('instructor role excludes Instructors module and syncs slot-based maintenance to Mechanic', () => {
   const instructorModules = roles.Instructor.split(' ');
   assert.equal(instructorModules.includes('Instructors'), false);
@@ -303,7 +314,6 @@ test('receptionist role customization: modules, missed slots, breakdowns, vehicl
   assert.equal(recModules.includes('Trials'), false);
   assert.equal(recModules.includes('Courses'), false);
   assert.equal(recModules.includes('Enrollments'), false);
-  assert.equal(roles.Owner.includes('Trials'), true);
 
   const d = seed();
   // Missed learner slots: No Show & Absent completed included; Cancelled & Scheduled excluded

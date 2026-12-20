@@ -19,10 +19,10 @@ export function findUserByGoogleIdentity(db, subject) {
 
 export function findGoogleAccountByEmail(db, email) {
   if (!email.endsWith('@gmail.com')) {
-    return one(db, sql`SELECT id FROM users WHERE email = ${email}`);
+    return one(db, sql`SELECT id, password_hash IS NOT NULL AS passwordConfigured FROM users WHERE email = ${email}`);
   }
   const local = email.split('@', 1)[0].replaceAll('.', '');
-  return one(db, sql`SELECT id FROM users WHERE SUBSTRING_INDEX(email, '@', -1) = 'gmail.com'
+  return one(db, sql`SELECT id, password_hash IS NOT NULL AS passwordConfigured FROM users WHERE SUBSTRING_INDEX(email, '@', -1) = 'gmail.com'
     AND REPLACE(SUBSTRING_INDEX(email, '@', 1), '.', '') = ${local}`);
 }
 
@@ -35,11 +35,6 @@ export function findAuthAccountByEmail(db, email) {
   return one(db, sql`SELECT id, email, full_name AS fullName, password_hash AS passwordHash, is_active AS isActive
     FROM users WHERE SUBSTRING_INDEX(email, '@', -1) = 'gmail.com'
       AND REPLACE(SUBSTRING_INDEX(email, '@', 1), '.', '') = ${local}`);
-}
-
-export function updatePasswordAndName(db, userId, fullName, passwordHash) {
-  return db.$executeRaw(sql`UPDATE users SET full_name = ${fullName}, password_hash = ${passwordHash},
-    is_active = TRUE, last_login_at = UTC_TIMESTAMP(3) WHERE id = ${userId}`);
 }
 
 export async function isSessionFamilyActive(db, userId, familyId) {

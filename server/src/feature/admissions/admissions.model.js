@@ -1,9 +1,24 @@
-import { sql } from '../../db/repository.js';
+import { empty, identifier, sql } from '../../db/repository.js';
 import { ownedLearnerScope } from '../../shared/school/school.model.js';
 
-export const coursesResource = { table: 'courses', search: ['name', 'code'] };
+export const courseStaffPermissions = ['school.manage', 'admissions.manage', 'calendar.manage', 'learning.record'];
 
-export const courseComponentsResource = { table: 'course_components' };
+export function bookedCourseScope(actor, column = 'id') {
+  return sql`AND ${identifier(column)} IN (SELECT course_id FROM enrollments WHERE status IN ('active', 'completed')
+    ${ownedLearnerScope(actor)})`;
+}
+
+export const coursesResource = {
+  table: 'courses', search: ['name', 'code'],
+  scope: (actor) => courseStaffPermissions.some((permission) => actor.permissions.has(permission))
+    ? empty : bookedCourseScope(actor),
+};
+
+export const courseComponentsResource = {
+  table: 'course_components',
+  scope: (actor) => courseStaffPermissions.some((permission) => actor.permissions.has(permission))
+    ? empty : bookedCourseScope(actor, 'course_id'),
+};
 
 export const settingsResource = { table: 'school_settings', serialize: true };
 
@@ -23,6 +38,7 @@ export const learnersResource = {
 export const enrollmentsResource = {
   table: 'enrollments',
   search: ['enrollment_code'],
+  projection: sql`enrollments.*, (SELECT name FROM courses WHERE id = enrollments.course_id) AS course_name`,
   scope: (actor) => ownedLearnerScope(actor, 'admissions.manage'),
 };
 

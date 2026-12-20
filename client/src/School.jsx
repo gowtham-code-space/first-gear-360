@@ -197,8 +197,9 @@ function Workspace({ role }) {
     return <Navigate to={ROUTES.UNAUTHORIZED} replace />;
   }
 
-  if (roleSlug !== roleConfig.slug || rawModule !== module) {
-    return <Navigate to={`/${roleConfig.slug}/${module}`} replace />;
+  const targetModule = role === 'Owner' && !permit(module) ? 'Dashboard' : module;
+  if (roleSlug !== roleConfig.slug || rawModule !== targetModule) {
+    return <Navigate to={`/${roleConfig.slug}/${targetModule}`} replace />;
   }
 
   function dismissMenu() {
@@ -347,11 +348,10 @@ function Workspace({ role }) {
       {titles[k] || k}
     </button>
   );
-  const reportKeys = (
-    role === 'Accountant'
-      ? 'Payments Invoices Expenses Payroll'
-      : 'Enrollments Enquiries Payments Invoices Expenses Vehicles Lessons Instructors Licences RTO Maintenance'
-  ).split(' ');
+  const reportKeys = role === 'Accountant'
+    ? ['Payments', 'Invoices', 'Expenses', 'Payroll']
+    : 'Enrollments Enquiries Payments Invoices Expenses Vehicles Lessons Instructors Licences RTO Maintenance'
+      .split(' ').filter((key) => role !== 'Owner' || permit(key));
   const listKey =
     module === 'Reports'
       ? reportKeys.includes(report)
@@ -933,7 +933,7 @@ function Workspace({ role }) {
               {finance && module === 'Dashboard' && <AccountantDashboard initial={data.overview} />}
               {!finance && ['Reports', 'Dashboard'].includes(module) && (
                 <Insights
-                  {...{ d, role, show, go }}
+                  {...{ d, role, show, go, permit }}
                   reports={module === 'Reports'}
                 />
               )}

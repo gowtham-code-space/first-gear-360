@@ -27,6 +27,7 @@ export const courseComponentsCreateBody = z.strictObject({
   });
 
 const settings = {
+  school_name: text(150),
   school_address: optionalText(500), contact_phone: optionalText(25),
   cancellation_notice_minutes: smallInt, default_extra_lesson_price: money,
   licence_wait_days: smallInt.min(30), licence_validity_months: smallInt.min(1).max(6),

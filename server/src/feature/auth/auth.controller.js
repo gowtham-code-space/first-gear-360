@@ -83,7 +83,9 @@ export const authController = {
         data: { accessToken, user },
       });
     } catch (error) {
-      if (error.statusCode !== 409) res.clearCookie(env.COOKIE_NAME, getRefreshCookieOptions(env));
+      if ([401, 403].includes(error.statusCode)) {
+        res.clearCookie(env.COOKIE_NAME, getRefreshCookieOptions(env));
+      }
       throw error;
     }
   },

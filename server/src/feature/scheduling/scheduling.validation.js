@@ -43,6 +43,10 @@ export const instructorAttendanceCreateBody = z.strictObject({
 
 export const lessonBookBody = booking;
 
+export const learnerSlotsQuery = z.strictObject({
+  date, enrollment_id: id, instructor_id: id, lesson_id: id.optional(),
+});
+
 export const lessonRescheduleBody = z.strictObject(slot);
 
 export const lessonStatusBody = z.strictObject({

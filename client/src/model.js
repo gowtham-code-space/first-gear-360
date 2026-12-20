@@ -57,8 +57,12 @@ export const titles = {
   Fines: 'Traffic Fines',
   Attempts: 'Test Results',
 };
+const ownerHiddenModules = [
+  'Enquiries', 'Trials', 'Lessons', 'Progress', 'Practice', 'Questions', 'Attempts', 'Maintenance', 'Fines',
+];
+
 export const roles = {
-  Owner: Object.keys(fields).concat('Reports'),
+  Owner: Object.keys(fields).filter((module) => !ownerHiddenModules.includes(module)).concat('Reports'),
   Receptionist:
     'Enquiries Learners Lessons Vehicles Licences RTO Invoices Payments Feedback',
   Learner:

@@ -9,7 +9,6 @@ import { createRateLimiter } from '../../middleware/rateLimiter.js';
 import { loadMembership } from '../../middleware/membership.js';
 import { validate } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
-import { ApiError } from '../../utils/ApiError.js';
 import { authController } from './auth.controller.js';
 import { loginIntentSchema, loginSchema, sessionParamsSchema, signupSchema } from './auth.validation.js';
 
@@ -20,6 +19,13 @@ const stateOptions = {
   sameSite: 'lax',
   secure: env.NODE_ENV === 'production',
 };
+
+function googleFailure(res, reason, portal) {
+  const destination = new URL('/login', env.CLIENT_URL);
+  destination.searchParams.set('error', reason);
+  if (portal) destination.searchParams.set('portal', portal);
+  return res.redirect(302, destination.toString());
+}
 
 export function createAuthRouter({ authLimiter } = {}) {
   const router = Router();
@@ -38,9 +44,10 @@ export function createAuthRouter({ authLimiter } = {}) {
     validate({ query: loginIntentSchema }),
     (req, res, next) => {
       const state = randomBytes(32).toString('base64url');
-      res.cookie(stateCookie, { state, intent: req.validated.query }, { ...stateOptions, maxAge: 10 * 60 * 1000 });
+      const intent = req.validated.query;
+      res.cookie(stateCookie, { state, intent }, { ...stateOptions, maxAge: 10 * 60 * 1000 });
       passport.authenticate('google', {
-        scope: ['profile', 'email'], session: false, prompt: 'select_account', state,
+        scope: ['openid', 'profile', 'email'], session: false, prompt: 'select_account', state,
       })(req, res, next);
     }
   );
@@ -58,15 +65,18 @@ export function createAuthRouter({ authLimiter } = {}) {
       if (typeof sent !== 'string' || typeof stored !== 'string'
           || !/^[A-Za-z0-9_-]{43}$/.test(sent) || !/^[A-Za-z0-9_-]{43}$/.test(stored)
           || !intent.success || !timingSafeEqual(Buffer.from(sent), Buffer.from(stored))) {
-        return next(ApiError.unauthorized('Invalid sign-in state'));
+        return googleFailure(res, 'oauth_state', intent.success ? intent.data.portal : undefined);
       }
       req.loginIntent = intent.data;
+      if (req.query.error === 'access_denied') return googleFailure(res, 'oauth_cancelled', intent.data.portal);
       next();
     },
-    passport.authenticate('google', {
-      session: false,
-      failureRedirect: `${env.CLIENT_URL}/login?error=oauth_failed`,
-    }),
+    (req, res, next) => passport.authenticate('google', { session: false }, (error, user) => {
+      if (error) return next(error);
+      if (!user) return googleFailure(res, 'oauth_failed', req.loginIntent.portal);
+      req.user = user;
+      next();
+    })(req, res, next),
     asyncHandler(authController.googleCallback)
   );
 

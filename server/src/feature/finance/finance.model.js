@@ -24,7 +24,8 @@ export const invoiceInstallmentsResource = { table: 'invoice_installments', scop
 export const paymentsResource = {
   table: 'payments',
   scope: invoiceScope,
-  projection: sql`id, invoice_id, installment_id, amount, payment_method, paid_at, status`,
+  projection: sql`id, invoice_id, installment_id, amount, payment_method, payment_reference, paid_at, status,
+    (SELECT invoice_number FROM invoices WHERE id = payments.invoice_id) AS invoice_number`,
 };
 
 export const expensesResource = { table: 'expenses', search: ['description'] };

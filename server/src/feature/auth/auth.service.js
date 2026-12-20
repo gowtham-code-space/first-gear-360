@@ -28,9 +28,9 @@ function refreshExpiry() {
   return new Date(Date.now() + parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN));
 }
 
-async function registerLearner(db, email, name, passwordHash = null) {
-  const role = await one(db, sql`SELECT id FROM roles WHERE code = 'learner'`);
-  if (!role) throw new ApiError(503, 'Learner registration is unavailable');
+async function registerAccount(db, email, name, roleCode, passwordHash = null) {
+  const role = await one(db, sql`SELECT id FROM roles WHERE code = ${roleCode}`);
+  if (!role) throw new ApiError(503, 'Account registration is unavailable');
   const userId = await insert(db, 'users', {
     full_name: name,
     email,
@@ -60,25 +60,39 @@ export async function resolveGoogleAccount(db, profile, intent) {
     throw ApiError.forbidden('Google account requires a verified email address');
   }
   const name = profile.displayName?.trim().slice(0, 150) || email.split('@', 1)[0].slice(0, 150);
+  const domain = email.split('@').at(-1);
+  const authoritativeEmail = domain === 'gmail.com' || Boolean(profile._json?.hd);
   await lockSchool(db);
   const identity = await model.findUserByGoogleIdentity(db, profile.id);
-  const account = identity ? null : await model.findGoogleAccountByEmail(db, email);
+  const account = await model.findGoogleAccountByEmail(db, email);
+  if (identity && identity.user_id !== account?.id) {
+    throw ApiError.forbidden('Google account email does not match the school account');
+  }
   let userId = identity?.user_id ?? account?.id;
   if (!userId && intent.portal === 'learner' && intent.mode === 'signup') {
-    userId = await registerLearner(db, email, name);
+    userId = await registerAccount(db, email, name, 'learner');
+  }
+  if (!userId && intent.portal === 'owner' && intent.mode === 'signup') {
+    const existingOwner = await one(db, sql`SELECT ur.user_id FROM user_roles ur
+      JOIN roles r ON r.id = ur.role_id WHERE r.code = 'owner' LIMIT 1`);
+    if (existingOwner) throw ApiError.forbidden('An Owner account already exists');
+    userId = await registerAccount(db, email, name, 'owner');
   }
   const user = userId && await getUser(db, userId);
   if (!user || !allowsPortal(user.roles, intent.portal)) throw ApiError.forbidden('Account is unavailable for this login option');
 
   if (!identity) {
-    if (intent.portal !== 'other' && intent.mode !== 'signup') {
-      throw ApiError.forbidden('Complete signup for this account first');
+    if (account && !authoritativeEmail) {
+      throw ApiError.forbidden('Google must verify the school email domain before linking an existing account');
     }
     const linked = await model.findLinkedGoogleIdentity(db, userId);
     if (linked) throw ApiError.forbidden('Account is already linked');
+    if (Number(account?.passwordConfigured)) {
+      throw ApiError.forbidden('Sign in with the password already configured for this account');
+    }
     await model.linkGoogleIdentity(db, userId, profile.id);
   }
-  if (intent.portal === 'learner' && intent.mode === 'signup') {
+  if (intent.portal === 'learner' && !identity) {
     await ensureLearnerProfile(db, userId, name, user.email);
   }
   await model.updateLogin(db, userId, identity ? null : name);
@@ -86,8 +100,8 @@ export async function resolveGoogleAccount(db, profile, intent) {
 }
 
 export async function signupAccount(db, { fullName, email, password, portal }) {
-  if (portal !== 'learner' && portal !== 'owner') {
-    throw ApiError.forbidden('Sign up is only available for owner and learner accounts');
+  if (portal !== 'learner') {
+    throw ApiError.forbidden('Use Sign up with Google on the Owner tab to set up the first Owner.');
   }
   const normalizedEmail = email.trim().toLowerCase();
   const cleanName = fullName.trim().slice(0, 150);
@@ -95,36 +109,13 @@ export async function signupAccount(db, { fullName, email, password, portal }) {
 
   await lockSchool(db);
   const existing = await model.findAuthAccountByEmail(db, normalizedEmail);
-  let userId = existing?.id;
-
   if (existing) {
-    const existingRoles = await model.findUserRoles(db, existing.id);
-    if (!existingRoles.includes(portal)) {
-      throw ApiError.conflict('This email is already registered with another school role; please sign in');
-    }
-    if (existing.passwordHash) {
-      throw ApiError.conflict('An account with this email already exists; please sign in');
-    }
-    await model.updatePasswordAndName(db, existing.id, cleanName, passwordHash);
-  } else if (portal === 'owner') {
-    const role = await one(db, sql`SELECT id FROM roles WHERE code = 'owner'`);
-    if (!role) throw new ApiError(503, 'Owner registration is unavailable');
-    userId = await insert(db, 'users', {
-      full_name: cleanName,
-      email: normalizedEmail,
-      password_hash: passwordHash,
-      is_active: true,
-    });
-    await insert(db, 'user_roles', { user_id: userId, role_id: role.id });
-  } else {
-    userId = await registerLearner(db, normalizedEmail, cleanName, passwordHash);
+    throw ApiError.conflict('An account with this email already exists. Sign in with your password or Google.');
   }
-
+  const userId = await registerAccount(db, normalizedEmail, cleanName, 'learner', passwordHash);
   const user = await getUser(db, userId);
   if (!user) throw ApiError.forbidden('Account is unavailable');
-  if (portal === 'learner') {
-    await ensureLearnerProfile(db, userId, cleanName, user.email);
-  }
+  await ensureLearnerProfile(db, userId, cleanName, user.email);
   return user;
 }
 
@@ -135,7 +126,7 @@ export async function loginAccount(db, { email, password, portal }) {
     throw ApiError.unauthorized('Invalid email or password');
   }
   if (!account.passwordHash) {
-    throw ApiError.unauthorized('Password sign-in is not set for this account. Sign in with Google or complete sign up.');
+    throw ApiError.unauthorized('Password sign-in is not set for this account. Sign in with Google.');
   }
   const matches = await verifyPassword(password, account.passwordHash);
   if (!matches) {

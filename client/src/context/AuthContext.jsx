@@ -13,8 +13,8 @@ export const AuthContext = createContext(null);
 
 const SESSION_FLAG_KEY = 'fg_session';
 
-function clearLegacyDemoKeys() {
-  localStorage.removeItem(SESSION_FLAG_KEY);
+function clearLegacyDemoKeys(preserveSessionHint) {
+  if (!preserveSessionHint) localStorage.removeItem(SESSION_FLAG_KEY);
   sessionStorage.removeItem('googleSession');
   sessionStorage.removeItem('demoRole');
   sessionStorage.removeItem('pendingPortalGroup');
@@ -25,8 +25,8 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState('loading');
 
-  const clearSession = useCallback(() => {
-    clearLegacyDemoKeys();
+  const clearSession = useCallback((preserveSessionHint = false) => {
+    clearLegacyDemoKeys(preserveSessionHint);
     setAccessToken(null);
     setUser(null);
     setStatus('unauthenticated');
@@ -51,8 +51,8 @@ export function AuthProvider({ children }) {
     try {
       const payload = await authApi.refreshSession();
       return applySession(payload);
-    } catch (_error) {
-      clearSession();
+    } catch (error) {
+      clearSession(![401, 403].includes(error.response?.status));
       return null;
     }
   }, [applySession, clearSession]);

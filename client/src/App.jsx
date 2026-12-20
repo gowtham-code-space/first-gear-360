@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { getUserRoleConfig } from './constants/roles.js';
 import { ROUTES } from './constants/routes.js';
@@ -11,6 +12,8 @@ import { UnauthorizedPage } from './pages/UnauthorizedPage.jsx';
 import { ProtectedRoute } from './routes/ProtectedRoute.jsx';
 import { PublicRoute } from './routes/PublicRoute.jsx';
 import School from './School.jsx';
+import LearnerPortal from './feature/learner/LearnerPortal.jsx';
+const OwnerPortal = lazy(() => import('./feature/owner/OwnerPortal.jsx'));
 
 const validModules = Object.keys(fields).concat('Reports');
 
@@ -30,6 +33,16 @@ function RoleRedirect() {
   return <Navigate to={`/${roleConfig.slug}/${normalizeModule(module)}`} replace />;
 }
 
+function RoleWorkspace() {
+  const { user } = useAuth();
+  const role = getUserRoleConfig(user)?.code;
+  if (role === 'learner') return <LearnerPortal key={user.id} />;
+  if (role === 'owner') {
+    return <Suspense fallback={<p role="status">Loading Owner workspace…</p>}><OwnerPortal key={user.id} /></Suspense>;
+  }
+  return <School />;
+}
+
 export function App() {
   return (
     <AuthProvider>
@@ -42,7 +55,7 @@ export function App() {
           <Route path={ROUTES.AUTH_CALLBACK} element={<AuthCallbackPage />} />
           <Route path={ROUTES.UNAUTHORIZED} element={<UnauthorizedPage />} />
           <Route element={<ProtectedRoute />}>
-            <Route path="/:roleSlug/:module?" element={<School />} />
+            <Route path="/:roleSlug/:module?" element={<RoleWorkspace />} />
             <Route path="/:module?" element={<RoleRedirect />} />
           </Route>
         </Routes>

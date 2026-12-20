@@ -15,7 +15,12 @@ const assessmentScope = (actor) => actor.permissions.has('learning.record')
   : sql`AND lesson_id IN (SELECT id FROM lessons WHERE TRUE
       ${ownedLearnerScope(actor, 'learning.record')})`;
 
-export const assessmentsResource = { table: 'lesson_assessments', scope: assessmentScope };
+export const assessmentsResource = {
+  table: 'lesson_assessments',
+  projection: sql`lesson_assessments.*,
+    (SELECT full_name FROM instructors WHERE id = lesson_assessments.instructor_id) AS instructor_name`,
+  scope: assessmentScope,
+};
 
 export const skillRatingsResource = {
   table: 'skill_ratings',
@@ -24,11 +29,31 @@ export const skillRatingsResource = {
     )`,
 };
 
+function practiceCurriculumScope(actor) {
+  return sql`AND (EXISTS (
+    SELECT 1 FROM enrollments e JOIN course_components component ON component.course_id = e.course_id
+    WHERE e.status = 'active' AND component.component_type IN ('theory', practice_tests.category)
+      ${ownedLearnerScope(actor, undefined, 'learner_id')}
+  ) OR id IN (
+    SELECT practice_test_id FROM practice_attempts WHERE TRUE ${ownedLearnerScope(actor)}
+  ))`;
+}
+
+export const learnerPracticeScope = (actor) => sql`AND is_active = TRUE
+  AND EXISTS (SELECT 1 FROM practice_test_questions WHERE practice_test_id = practice_tests.id)
+  ${practiceCurriculumScope(actor)}`;
+
 export const practiceTestsResource = {
   table: 'practice_tests',
   search: ['title'],
-  scope: (actor) => actor.permissions.has('school.manage') ? empty : sql`AND is_active = TRUE`,
+  scope: (actor) => actor.permissions.has('school.manage') ? empty :
+    actor.permissions.has('learning.record') ? sql`AND is_active = TRUE` : learnerPracticeScope(actor),
 };
+
+export function findLearnerPracticeTest(db, actor, testId) {
+  return one(db, sql`SELECT id, duration_minutes FROM practice_tests
+    WHERE id = ${testId} ${learnerPracticeScope(actor)} FOR UPDATE`);
+}
 
 export const questionsResource = { table: 'questions', search: ['question_text'] };
 
@@ -38,6 +63,8 @@ export const practiceTestQuestionsResource = { table: 'practice_test_questions' 
 
 export const practiceAttemptsResource = {
   table: 'practice_attempts',
+  projection: sql`practice_attempts.*,
+    (SELECT title FROM practice_tests WHERE id = practice_attempts.practice_test_id) AS test_title`,
   scope: (actor) => ownedLearnerScope(actor, 'school.manage'),
 };
 
@@ -52,6 +79,7 @@ export function listAttemptQuestions(actor, attempt) {
 
 export const feedbackResource = {
   table: 'feedback',
+  projection: sql`feedback.*, (SELECT full_name FROM instructors WHERE id = feedback.instructor_id) AS instructor_name`,
   scope: (actor) => {
     if (actor.permissions.has('admissions.manage')) return empty;
     if (actor.permissions.has('learning.record') && actor.permissions.has('learning.read_own')) {

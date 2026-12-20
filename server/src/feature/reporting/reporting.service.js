@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { localClock } from '../scheduling/scheduling.service.js';
+import { localClock, startOfSchoolDay } from '../scheduling/scheduling.service.js';
 import {
   listDashboardLessons,
   listEnrollmentActivity,
@@ -22,20 +22,7 @@ function advanceDays(date, days) {
   return new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10);
 }
 
-export function startOfSchoolDay(date, timezone) {
-  const approximate = Date.parse(date);
-  let low = approximate - 2 * dayMs;
-  let high = approximate + 2 * dayMs;
-  const formatter = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-  });
-  while (high - low > 1) {
-    const middle = Math.floor((low + high) / 2);
-    if (formatter.format(middle) < date) low = middle;
-    else high = middle;
-  }
-  return new Date(high);
-}
+export { startOfSchoolDay };
 
 function defaultFrom(date) {
   const first = new Date(`${date.slice(0, 7)}-01`);

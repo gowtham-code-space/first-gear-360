@@ -181,7 +181,7 @@ export const heading = (k, f) =>
     repairStatus: 'Repair status',
     attendance: 'Attendance',
   })[f] || label(f);
-export function RecordTable({ title, columns, rows, onOpen, sort, order }) {
+export function RecordTable({ title, columns, rows, onOpen, sort, order, placeholders = false }) {
   return (
     <div
       className="scroll"
@@ -222,6 +222,9 @@ export function RecordTable({ title, columns, rows, onOpen, sort, order }) {
           </tr>
         </thead>
         <tbody>
+          {placeholders && !rows.length && (
+            <tr>{columns.map((field) => <td key={field}>—</td>)}</tr>
+          )}
           {rows.map((x) => (
             <tr key={x.id} onClick={() => onOpen(x)}>
               {columns.map((f, i) => {

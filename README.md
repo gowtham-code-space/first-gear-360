@@ -66,14 +66,18 @@ npm run prisma:generate
 
 `db:bootstrap` applies the canonical SQL dump and the backend support tables to the selected database. It rejects unrelated tables and checks the columns of an existing baseline before adding missing objects. It preserves the existing FirstGear records. The optional `--create-database` flag creates only `firstgear360`. The bootstrap requires CHECK enforcement for a new TiDB baseline and leaves cluster-wide settings untouched. Prisma mirrors the database schema. Use the SQL bootstrap for the generated column, foreign keys, checks, and views.
 
-To provision the initial owner, set `SEED_ADMIN_EMAIL` to their verified Google email and run the seed once. Set `GOOGLE_TENANT_SLUG` to the owner's school slug. The fictional school in the dump uses `firstgear-demo`. Additional users require an active membership and sign in via `GET /api/v1/auth/google`.
+To pre-provision an Owner before opening signup, set `SEED_ADMIN_EMAIL` to their Google email and run the seed once. Staff require an active membership and sign in via `GET /api/v1/auth/google`.
 
 ```bash
 npm run prisma:seed
 npm run dev:server
 ```
 
-The auth callback still uses `CLIENT_URL`. The school API can be tested independently with a Bearer token. The local school UI remains a browser-storage prototype.
+The auth callback uses `CLIENT_URL`. The school API can be tested independently with a Bearer token. The signed-in Owner and Learner portals use the school API.
+
+The Vite client sends password and refresh requests through its same-origin `/api` proxy by default. For a separate Google OAuth origin, set `VITE_GOOGLE_OAUTH_BASE_URL` to the API base on the host registered for `GOOGLE_CALLBACK_URL`. Provisioned accounts sign in with Google under their assigned portal. Existing passwords continue to work, and public password signup creates Learner accounts.
+
+After a database reset, use **Sign up → Owner → Sign up with Google** with any verified Google account to create the first Owner. This option is available while the school has zero Owner memberships.
 
 ### 4. Server API
 
@@ -94,10 +98,18 @@ The backend records private document references, simulated payments and licence 
 
 #### Learner portal and private files
 
+- `GET /learner/courses` lists the signed-in learner's active and completed courses. `GET /learner/practice-tests` lists available tests from their enrolled curriculum and tests they previously attempted. Attempt history belongs to the learner.
+- The Learner booking form loads available slots from `GET /lesson-slots` for a school-local date, enrolment, and instructor. Confirming through `POST /lessons` rechecks the slot and lesson credits before saving. Instructor feedback requires a completed lesson with that instructor on the selected enrolment.
+- Learner search uses `GET /learner/search?q=...` after 300 ms of idle input and starts at two characters. `GET /learner/policy` provides the school’s cancellation and extra-lesson terms. Learners can reschedule their own lessons with `POST /lessons/:id/reschedule` and request a school-priced extra-lesson invoice with `POST /enrollments/:id/extra-lessons`. The credit is available after a staff member records full payment in the existing simulated finance workflow.
 - `GET /auth/membership` returns the active school, timezone, role codes, and granted permissions. Learners can list their own profiles, enrolments, licences, and test bookings. `GET /lesson-resources` returns booking choices, `POST /lessons` books a lesson against the learner's enrolment, and `POST /lessons/:id/status` with `{"action":"cancel"}` applies the school’s learner cancellation policy. The same status endpoint supports the staff lesson start and completion steps. `GET /enrollments/:id/lesson-credits` returns granted, consumed, reserved, and available credits.
 - Upload a PDF, PNG, or JPEG by sending the file bytes as the request body to `POST /enrollments/:id/documents/upload` or `POST /vehicles/:id/documents/upload`. Supply the matching `Content-Type`, `Idempotency-Key`, and URL parameters `file_name` and `document_type`. Files are limited to 2 MiB. Use `GET /learner-documents/:id/file` or `GET /vehicle-documents/:id/file` to download the private attachment. Admissions staff still verify learner documents using the review endpoint.
 - Administrators can edit unused questions at `POST /questions/:id/edit` and edit test metadata at `POST /practice-tests/:id/edit`. Once a test has an attempt, its questions, time limit, and pass threshold stay fixed. `GET /practice-attempts/:id/review` returns saved answers after submission. `POST /feedback/:id/review` applies the authorized feedback review transition.
 - `GET /dashboard/overview` returns only the queues allowed by the member’s role and record access. `GET /reports/activity?from=YYYY-MM-DD&to=YYYY-MM-DD` returns monthly revenue and expenses, course enrolments, instructor minutes, and vehicle usage and costs for up to 366 days.
+
+#### Owner portal
+
+- The Owner workspace reads records from the authenticated school API. Global search uses the Owner-only `GET /owner/search?q=...` endpoint, and Reports uses the date-filtered activity endpoint.
+- Owner forms use the existing enrolment, document, licensing, finance, fleet, and membership commands. Record the simulated licence and payment steps in order. Invoice issue and payment, payroll settlement, document reviews, and membership updates are separate actions.
 
 ### 5. Verify
 

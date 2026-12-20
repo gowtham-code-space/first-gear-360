@@ -40,7 +40,7 @@ export const practiceSubmitBody = z.strictObject({
 });
 
 export const feedbackCreateBody = z.strictObject({
-  rating: z.number().int().min(1).max(5), comment: text(3500).optional(), instructor_id: id.optional(),
+  rating: z.number().int().min(1).max(5), comment: text(3500).optional(), instructor_id: id,
 });
 
 export const feedbackReviewBody = z.strictObject({ status: z.enum(['reviewed', 'archived']).default('reviewed') });
