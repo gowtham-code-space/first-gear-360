@@ -42,7 +42,7 @@ export async function getReportActivity(actor, query, db = prisma) {
   const [financialRows, enrollments, instructors, vehicles] = await Promise.all([
     listFinancialActivity(db, range),
     listEnrollmentActivity(db, range),
-    listTeachingActivity(db, range),
+    listTeachingActivity(db, range, actor.roles?.has('owner')),
     listVehicleActivity(db, range),
   ]);
   const months = new Map();
@@ -81,8 +81,8 @@ export async function getDashboardOverview(actor, db = prisma) {
     work.upcoming_tests = listUpcomingRtoTests(db, actor, now);
     work.expiring_licences = listExpiringLicences(db, actor, today, dueBy);
   }
-  if (has('fleet.manage', 'calendar.manage')) work.fleet_attention = listFleetAttention(db, dueBy);
-  if (has('calendar.manage')) work.instructor_absences = listInstructorAbsences(db, today, start, end);
+  if (has('fleet.manage', 'calendar.manage')) work.fleet_attention = listFleetAttention(db, dueBy, actor.roles?.has('owner'));
+  if (has('calendar.manage')) work.instructor_absences = listInstructorAbsences(db, today, start, end, actor.roles?.has('owner'));
   const queues = await Promise.all(Object.entries(work).map(async ([name, promise]) => [name, await promise]));
   return { date: today, timezone: actor.timezone, ...Object.fromEntries(queues) };
 }

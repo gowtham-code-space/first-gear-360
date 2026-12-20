@@ -1,6 +1,7 @@
 import { sql } from '../../db/repository.js';
 import { ownedLearnerScope } from '../../shared/school/school.model.js';
 import { lessonsResource } from '../scheduling/scheduling.model.js';
+import { instructorMembership, openVehicleBreakdown, openVehicleMaintenance } from '../owner/owner.model.js';
 
 const limit = 12;
 
@@ -21,12 +22,15 @@ export function listEnrollmentActivity(db, range) {
     GROUP BY c.id, c.name ORDER BY c.name, c.id`);
 }
 
-export function listTeachingActivity(db, range) {
-  return db.$queryRaw(sql`SELECT i.id, i.full_name, COUNT(l.id) AS completed_lessons,
+export function listTeachingActivity(db, range, staffOnly = false) {
+  const name = staffOnly ? sql`u.full_name` : sql`i.full_name`;
+  return db.$queryRaw(sql`SELECT i.id, ${name} AS full_name, COUNT(l.id) AS completed_lessons,
     COALESCE(SUM(TIMESTAMPDIFF(MINUTE, l.actual_start_at, l.actual_end_at)), 0) AS teaching_minutes
-    FROM instructors i LEFT JOIN lessons l ON l.instructor_id = i.id
+    FROM instructors i ${staffOnly ? sql`JOIN users u ON u.id = i.user_id` : sql``}
+    LEFT JOIN lessons l ON l.instructor_id = i.id
       AND l.status = 'completed' AND l.actual_end_at >= ${range.start} AND l.actual_end_at < ${range.end}
-    GROUP BY i.id, i.full_name ORDER BY i.full_name, i.id`);
+    ${staffOnly ? sql`WHERE ${instructorMembership(sql`u.id`)}` : sql``}
+    GROUP BY i.id, ${name} ORDER BY ${name}, i.id`);
 }
 
 export function listVehicleActivity(db, range) {
@@ -77,7 +81,15 @@ export function listExpiringLicences(db, actor, from, to) {
     ORDER BY expires_on, id LIMIT ${limit}`);
 }
 
-export function listFleetAttention(db, dueBy) {
+export function listFleetAttention(db, dueBy, recordedOnly = false) {
+  if (recordedOnly) {
+    const breakdown = openVehicleBreakdown(sql`vehicles.id`);
+    const maintenance = openVehicleMaintenance(sql`vehicles.id`);
+    return db.$queryRaw(sql`SELECT id, name, CASE
+      WHEN ${breakdown} THEN 'breakdown' ELSE 'under_maintenance' END AS status,
+      service_due_date FROM vehicles WHERE ${breakdown} OR ${maintenance}
+      ORDER BY service_due_date, id LIMIT ${limit}`);
+  }
   return db.$queryRaw(sql`SELECT id, name, status, service_due_date, odometer_km, service_due_odometer_km
     FROM vehicles WHERE (status IN ('breakdown','under_maintenance')
       OR (status <> 'inactive' AND (service_due_date <= ${dueBy}
@@ -85,14 +97,18 @@ export function listFleetAttention(db, dueBy) {
     ORDER BY (status = 'breakdown') DESC, service_due_date, id LIMIT ${limit}`);
 }
 
-export function listInstructorAbsences(db, today, start, end) {
-  return db.$queryRaw(sql`SELECT i.id, i.full_name, i.status FROM instructors i
-    WHERE (i.status = 'on_leave' OR EXISTS (
+export function listInstructorAbsences(db, today, start, end, staffOnly = false) {
+  const instructor = staffOnly ? sql`u.id, u.full_name, 'absent' AS status` : sql`i.id, i.full_name, i.status`;
+  const order = staffOnly ? sql`u.full_name, u.id` : sql`i.full_name, i.id`;
+  return db.$queryRaw(sql`SELECT ${instructor} FROM instructors i
+    ${staffOnly ? sql`JOIN users u ON u.id = i.user_id` : sql``}
+    WHERE ${staffOnly ? sql`u.is_active = TRUE AND ${instructorMembership(sql`u.id`)} AND` : sql``}
+    (${staffOnly ? sql`` : sql`i.status = 'on_leave' OR`} EXISTS (
       SELECT 1 FROM instructor_attendance a WHERE a.instructor_id = i.id
         AND a.attendance_date = ${today} AND a.status IN ('absent', 'leave')
     ) OR EXISTS (
       SELECT 1 FROM instructor_leaves l WHERE l.instructor_id = i.id
         AND l.status = 'approved' AND l.starts_at < ${end} AND l.ends_at > ${start}
     ))
-    ORDER BY i.full_name, i.id LIMIT ${limit}`);
+    ORDER BY ${order} LIMIT ${limit}`);
 }

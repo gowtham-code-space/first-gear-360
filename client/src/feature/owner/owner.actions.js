@@ -21,7 +21,7 @@ const learnerFields = [
   optional('emergency_contact_phone', 'Emergency contact phone', { nullable: true }),
   optional('pickup_location', 'Pickup address', { nullable: true }),
   optional('preferred_time', 'Preferred time', { type: 'time', nullable: true }),
-  ref('preferred_instructor_id', 'Preferred instructor', 'Instructors', { optional: true, nullable: true }),
+  ref('preferred_instructor_id', 'Preferred instructor', 'InstructorProfiles', { optional: true, nullable: true }),
   check('prefers_woman_instructor', 'Prefers a woman instructor'),
 ];
 const courseFields = [
@@ -32,8 +32,7 @@ const courseFields = [
   check('includes_home_pickup', 'Includes home pickup'),
 ];
 const instructorFields = [
-  field('employee_code', 'Employee code'), field('full_name', 'Full name'), optional('phone', 'Phone'),
-  optional('email', 'Email', { type: 'email' }), ref('user_id', 'Staff account', 'Users', { optional: true, role: 'instructor' }),
+  field('employee_code', 'Employee code'),
   choice('gender', 'Gender', ['woman', 'man', 'other', 'prefer_not_to_say'], { optional: true }),
   check('can_teach_car', 'Can teach car'), check('can_teach_scooter', 'Can teach scooter'),
   number('experience_years', 'Years of experience', { optional: true }), money('hourly_rate', 'Hourly rate', { optional: true }),
@@ -41,12 +40,12 @@ const instructorFields = [
 const vehicleFields = [
   field('vehicle_code', 'Vehicle code'), field('name', 'Name'), field('registration_number', 'Registration number'),
   choice('vehicle_type', 'Vehicle type', ['car', 'scooter']), optional('manufacturer', 'Manufacturer'), optional('model', 'Model'),
-  check('dual_control', 'Dual control'), ref('assigned_instructor_id', 'Instructor', 'Instructors', { optional: true }),
+  check('dual_control', 'Dual control'), ref('assigned_instructor_id', 'Instructor', 'InstructorProfiles', { optional: true }),
   money('odometer_km', 'Odometer (km)', { optional: true }), date('service_due_date', 'Service due', { optional: true }),
   money('service_due_odometer_km', 'Service due at (km)', { optional: true }),
 ];
 const rtoFields = [
-  ref('instructor_id', 'Instructor', 'Instructors'), ref('vehicle_id', 'Vehicle', 'Vehicles'),
+  ref('instructor_id', 'Instructor', 'InstructorProfiles'), ref('vehicle_id', 'Vehicle', 'Vehicles'),
   field('starts_at', 'Starts (your local time)', { type: 'datetime-local' }),
   field('ends_at', 'Ends (your local time)', { type: 'datetime-local' }),
 ];
@@ -68,7 +67,6 @@ export const ownerCreate = {
     field('enrollment_code', 'Enrolment code'), ref('learner_id', 'Learner', 'Learners', { filter: (row) => row.status === 'active' }),
     ref('course_id', 'Course', 'Courses', { filter: active }), choice('payment_plan', 'Payment plan', ['full', 'installment', 'per_lesson'], { initial: 'installment' }),
   ] },
-  Instructors: { title: 'New instructor', path: '/instructors', fields: instructorFields },
   Licences: { title: 'New licence record', path: (values) => `/enrollments/${values.enrollment_id}/licence`, fields: [
     ref('enrollment_id', 'Enrolment', 'Enrollments', { filter: (row, data) => ['active', 'completed'].includes(row.status)
       && data.Courses?.find((course) => course.id === row.course_id)?.includes_licence_service }),
@@ -93,7 +91,7 @@ export const ownerCreate = {
     money('odometer_km', 'Odometer (km)', { optional: true }),
   ] },
   Payroll: { title: 'Generate payroll', path: '/payroll', fields: [
-    ref('instructor_id', 'Instructor', 'Instructors'), date('period_start', 'Period start'), date('period_end', 'Period end'),
+    ref('instructor_id', 'Instructor', 'InstructorProfiles'), date('period_start', 'Period start'), date('period_end', 'Period end'),
     money('additional_payment', 'Additional payment', { optional: true }),
   ] },
   Users: { title: 'Add staff account', path: '/users', fields: [
@@ -135,22 +133,26 @@ export function ownerRowActions(module, row, data) {
       ...(row.status === 'draft' ? [simple('Activate enrolment', `${path}/activate`)] : []),
       upload('Upload learner document', `${path}/documents/upload`, learnerDocuments, [date('expiry_date', 'Expiry date', { optional: true })]),
     ];
-    case 'Instructors': return [
-      edit('Edit instructor', path, [...instructorFields, choice('status', 'Status', ['active', 'inactive', 'on_leave'])]),
+    case 'Instructors': return row.profile_id ? [
+      edit('Edit instructor', `/instructors/${row.profile_id}`, [...instructorFields, choice('status', 'Status', ['active', 'inactive', 'on_leave'])]),
       { title: 'Add shift', path: '/instructor-shifts', fields: [number('weekday', 'Weekday (Monday = 1)', { min: 1, max: 7 }),
         field('shift_name', 'Shift name'), field('starts_at', 'Starts', { type: 'time' }), field('ends_at', 'Ends', { type: 'time' }),
         date('effective_from', 'Effective from'), date('effective_until', 'Effective until', { optional: true })],
-      body: (values) => ({ ...values, instructor_id: row.id }) },
+      body: (values) => ({ ...values, instructor_id: row.profile_id }) },
       { title: 'Approve leave', path: '/instructor-leaves', fields: [
         field('starts_at', 'Starts (your local time)', { type: 'datetime-local' }),
         field('ends_at', 'Ends (your local time)', { type: 'datetime-local' }), optional('reason', 'Reason')],
-      body: (values) => ({ ...values, instructor_id: row.id }) },
+      body: (values) => ({ ...values, instructor_id: row.profile_id }) },
       { title: 'Record attendance', path: '/instructor-attendance', fields: [
         date('attendance_date', 'Attendance date'), choice('status', 'Status', ['present', 'absent', 'leave', 'holiday']),
         optional('check_in_at', 'Check-in (your local time)', { type: 'datetime-local' }),
         optional('check_out_at', 'Check-out (your local time)', { type: 'datetime-local' })],
-      body: (values) => ({ ...values, instructor_id: row.id }) },
-    ];
+      body: (values) => ({ ...values, instructor_id: row.profile_id }) },
+    ] : row.is_active ? [{
+      title: 'Set up instructor profile', path: '/instructors', fields: instructorFields,
+      body: (values) => ({ ...values, user_id: row.id, full_name: row.full_name,
+        ...(row.phone && { phone: row.phone }), ...(row.email && { email: row.email }) }),
+    }] : [];
     case 'Licences': return [
       ...(!row.issued_on ? [
         { title: 'Review licence documents', path: `${path}/documents`, fields: [

@@ -9,7 +9,11 @@ import { membershipCreate, membershipUpdate, notificationPreference } from '../s
 import { uploadLearnerFile, uploadVehicleFile } from '../src/feature/documents/documents.service.js';
 import { expenseRecord, invoiceCreate, invoicePayment, invoiceStatus, payrollCreate, payrollSettle } from '../src/feature/finance/finance.service.js';
 import { licenceCreate, licenceDocuments, licenceIssueDemo, rtoBook, rtoResult } from '../src/feature/licensing/licensing.service.js';
+import { ownerVehicles } from '../src/feature/owner/owner.model.js';
+import { getOwnerInstructors } from '../src/feature/owner/owner.service.js';
+import { getDashboardOverview } from '../src/feature/reporting/reporting.service.js';
 import { getLearnerSlots, localClock } from '../src/feature/scheduling/scheduling.service.js';
+import { listRecords } from '../src/shared/school/school.service.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
 test('Owner pages read live records and course changes persist through the API', {
@@ -41,7 +45,7 @@ test('Owner pages read live records and course changes persist through the API',
   }
   try {
     const pages = ['/dashboard/overview', '/learners', '/courses', '/enrollments', '/instructors',
-      '/licences', '/rto-tests', '/vehicles', '/invoices', '/payments', '/expenses', '/payroll',
+      '/owner/instructors', '/owner/vehicles', '/licences', '/rto-tests', '/vehicles', '/invoices', '/payments', '/expenses', '/payroll',
       '/notifications', '/feedback', '/settings', '/users', '/reports/activity',
       '/operating-hours', '/user-roles', '/roles', '/learner-documents', '/vehicle-documents',
       '/invoice-lines', '/invoice-installments', '/instructor-shifts', '/instructor-leaves',
@@ -150,6 +154,55 @@ test('Owner workflow services save enrolments, licences, finance, documents, and
     assert.equal((await notificationPreference(db, actor, { category: 'lesson_reminder', channel: 'in_app', enabled: true })).enabled, true);
     throw rollback;
   }, { isolationLevel: 'ReadCommitted', timeout: 150000 }), { message: rollback.message });
+});
+
+test('Owner roster follows staff roles and fleet alerts require incident records', {
+  skip: process.env.RUN_TIDB_TESTS !== 'true',
+}, async () => {
+  const rollback = new Error('Roll back roster and fleet fixtures');
+  await assert.rejects(prisma.$transaction(async (db) => {
+    const user = await one(db, sql`SELECT u.id FROM users u
+      JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
+      WHERE u.is_active = TRUE AND r.code = 'owner' LIMIT 1`);
+    const { timezone } = await one(db, sql`SELECT timezone FROM school_settings WHERE id = 1`);
+    const actor = { userId: user.id, timezone, roles: new Set(['owner']),
+      permissions: new Set(['school.manage', 'fleet.manage', 'calendar.manage']) };
+    const unique = randomUUID();
+    const email = `${unique}@example.invalid`;
+    const { id: staffId } = await membershipCreate(db, actor, {
+      full_name: 'New staff account', email, is_active: true, roles: ['instructor'],
+    });
+    const profile = { full_name: 'Old profile name', employee_code: unique };
+    const getRoster = async () => (await getOwnerInstructors(actor, { q: unique, limit: 10 }, db)).items;
+    await insert(db, 'instructors', { ...profile, full_name: unique });
+    const roster = await getRoster();
+    assert.equal(roster.length, 1);
+    const [entry] = roster;
+    assert.equal(String(entry.id), String(staffId));
+    assert.equal(entry.full_name, 'New staff account');
+    assert.equal(entry.profile_id, undefined);
+    const profileId = await insert(db, 'instructors', { ...profile, employee_code: unique.slice(0, 30), user_id: staffId });
+    assert.equal(String((await getRoster())[0].profile_id), String(profileId));
+    assert.equal((await getRoster())[0].full_name, 'New staff account');
+    await membershipUpdate(db, actor, { roles: ['accountant'], is_active: true }, staffId);
+    assert.deepEqual(await getRoster(), []);
+
+    const vehicleId = await insert(db, 'vehicles', {
+      vehicle_code: unique, name: unique, registration_number: unique, vehicle_type: 'car', status: 'breakdown',
+      service_due_date: new Date('2000-01-01T00:00:00Z'),
+    });
+    const vehicles = async () => (await listRecords(ownerVehicles, actor, { q: unique, limit: 10 }, db)).items;
+    const hasAlert = async () => (await getDashboardOverview(actor, db)).fleet_attention
+      .some((row) => String(row.id) === String(vehicleId));
+    assert.equal((await vehicles())[0].recorded_status, 'unavailable');
+    assert.equal(await hasAlert(), false);
+    await insert(db, 'breakdowns', {
+      vehicle_id: vehicleId, issue_description: 'Fleet regression fixture', severity: 'high', reported_at: new Date(),
+    });
+    assert.equal((await vehicles())[0].recorded_status, 'breakdown');
+    assert.equal(await hasAlert(), true);
+    throw rollback;
+  }, { isolationLevel: 'ReadCommitted', timeout: 90000 }), { message: rollback.message });
 });
 
 test.after(async () => prisma.$disconnect());

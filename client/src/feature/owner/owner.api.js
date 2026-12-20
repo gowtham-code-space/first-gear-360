@@ -1,8 +1,9 @@
 import { apiClient } from '../../api/axios.js';
 
 export const ownerResources = {
-  Learners: '/learners', Courses: '/courses', Enrollments: '/enrollments', Instructors: '/instructors',
-  Licences: '/licences', RTO: '/rto-tests', Vehicles: '/vehicles', Invoices: '/invoices', Payments: '/payments',
+  Learners: '/learners', Courses: '/courses', Enrollments: '/enrollments', Instructors: '/owner/instructors',
+  InstructorProfiles: '/owner/instructors',
+  Licences: '/licences', RTO: '/rto-tests', Vehicles: '/owner/vehicles', Invoices: '/invoices', Payments: '/payments',
   Expenses: '/expenses', Payroll: '/payroll', Notifications: '/notifications', Feedback: '/feedback',
   Settings: '/settings', Users: '/users',
   Roles: '/roles', Memberships: '/user-roles', Components: '/course-components', Hours: '/operating-hours',
@@ -25,7 +26,9 @@ export async function listOwner(resource, signal) {
     items.push(...page.items);
     after = page.nextAfter;
   } while (after);
-  return items;
+  return resource === 'InstructorProfiles'
+    ? items.filter((item) => item.profile_id).map((item) => ({ ...item, id: item.profile_id }))
+    : items;
 }
 
 export async function loadOwnerLists(resources, signal) {

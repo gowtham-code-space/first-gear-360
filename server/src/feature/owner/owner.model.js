@@ -1,11 +1,46 @@
-import { sql } from '../../db/repository.js';
+import { join, sql } from '../../db/repository.js';
 import { notificationsResource } from '../administration/administration.model.js';
+
+export const instructorMembership = (userId) => sql`EXISTS (
+  SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+  WHERE ur.user_id = ${userId} AND r.code = 'instructor'
+)`;
+
+export const ownerInstructorAccounts = {
+  table: 'users', search: ['full_name', 'email'],
+  projection: sql`id, full_name, email, phone, is_active`,
+  scope: () => sql`AND ${instructorMembership(sql`users.id`)}`,
+};
+
+export function listOwnerInstructorProfiles(db, ids) {
+  return db.$queryRaw(sql`SELECT id AS profile_id, user_id, employee_code, gender,
+    can_teach_car, can_teach_scooter, experience_years, hourly_rate, status
+    FROM instructors WHERE user_id IN (${join(ids)})`);
+}
+
+export const openVehicleBreakdown = (vehicleId) => sql`EXISTS (
+  SELECT 1 FROM breakdowns b WHERE b.vehicle_id = ${vehicleId} AND b.status NOT IN ('resolved', 'cancelled')
+)`;
+
+export const openVehicleMaintenance = (vehicleId) => sql`EXISTS (
+  SELECT 1 FROM maintenance_jobs m WHERE m.vehicle_id = ${vehicleId} AND m.status = 'in_progress'
+)`;
+
+export const ownerVehicles = {
+  table: 'vehicles',
+  search: ['name', 'registration_number', 'vehicle_code'],
+  projection: sql`vehicles.*, CASE
+    WHEN ${openVehicleBreakdown(sql`vehicles.id`)} THEN 'breakdown'
+    WHEN ${openVehicleMaintenance(sql`vehicles.id`)} THEN 'under_maintenance'
+    WHEN status IN ('breakdown', 'under_maintenance') THEN 'unavailable'
+    ELSE status END AS recorded_status`,
+};
 
 export const ownerSearchResources = {
   Learners: { table: 'learners', search: ['full_name', 'learner_code', 'email'], projection: sql`id, full_name AS label` },
   Courses: { table: 'courses', search: ['name', 'code'], projection: sql`id, name AS label` },
   Enrollments: { table: 'enrollments', search: ['enrollment_code'], projection: sql`id, enrollment_code AS label` },
-  Instructors: { table: 'instructors', search: ['full_name', 'employee_code'], projection: sql`id, full_name AS label` },
+  Instructors: { ...ownerInstructorAccounts, projection: sql`id, full_name AS label` },
   Licences: { table: 'licence_records', search: ['application_reference', 'learner_licence_reference'],
     projection: sql`id, COALESCE(learner_licence_reference, application_reference, status) AS label` },
   RTO: { table: 'rto_tests', search: ['result', 'scheduled_at'], projection: sql`id, CONCAT('Attempt ', attempt_number, ' · ', result) AS label` },

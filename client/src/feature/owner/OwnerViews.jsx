@@ -13,7 +13,7 @@ const name = (rows, id) => rows?.find((row) => row.id === id);
 const booleanStatus = (value) => value ? 'Active' : 'Inactive';
 const licenceStages = { ll_issued: 'Learner’s Licence Issued', rto_scheduled: 'RTO Test Scheduled' };
 const map = {
-  Learners: (r, d) => ({ name: r.full_name, instructor: name(d.Instructors, r.preferred_instructor_id)?.full_name,
+  Learners: (r, d) => ({ name: r.full_name, instructor: name(d.InstructorProfiles, r.preferred_instructor_id)?.full_name,
     phone: r.phone, email: r.email, verified: readable(r.eligibility_status), status: readable(r.status), birth: date(r.dob),
     address: r.address, pickup: r.pickup_location, emergency: r.emergency_contact_phone,
     course: d.Enrollments?.filter((e) => e.learner_id === r.id && e.status === 'active').map((e) => e.course_name).filter(Boolean).join(', ') }),
@@ -23,7 +23,8 @@ const map = {
   Enrollments: (r, d) => ({ learner: name(d.Learners, r.learner_id)?.full_name, course: r.course_name,
     date: date(r.enrolled_at), plan: readable(r.payment_plan), price: r.agreed_price,
     status: readable(r.status), verified: readable(r.documents_status), lessons: r.included_lessons }),
-  Instructors: (r) => ({ name: r.full_name, status: r.status === 'active' ? 'Available' : readable(r.status),
+  Instructors: (r) => ({ name: r.full_name, status: !r.is_active ? 'Inactive' :
+    !r.profile_id ? 'Profile setup pending' : r.status === 'active' ? 'Available' : readable(r.status),
     phone: r.phone, rate: r.hourly_rate, email: r.email,
     qualification: [r.can_teach_car && 'Car', r.can_teach_scooter && 'Scooter'].filter(Boolean).join(', ') }),
   Licences: (r, d) => ({ learner: name(d.Learners, r.learner_id)?.full_name, reference: r.learner_licence_reference ?? r.application_reference,
@@ -33,8 +34,8 @@ const map = {
     date: schoolDate(r.scheduled_at, tz), instructor: r.instructor_name, vehicle: r.vehicle_name,
     status: readable(r.result), remarks: r.remarks, attempt: r.attempt_number }),
   Vehicles: (r, d) => ({ name: r.name, registration: r.registration_number, type: readable(r.vehicle_type), model: r.model,
-    instructor: name(d.Instructors, r.assigned_instructor_id)?.full_name, odometer: r.odometer_km,
-    status: readable(r.status), service: date(r.service_due_date),
+    instructor: name(d.InstructorProfiles, r.assigned_instructor_id)?.full_name, odometer: r.odometer_km,
+    status: readable(r.recorded_status || r.status), service: date(r.service_due_date),
     insurance: date(d.VehicleDocuments?.filter((doc) => doc.vehicle_id === r.id && doc.document_type === 'insurance')
       .sort((a, b) => (b.expires_on || '').localeCompare(a.expires_on || ''))[0]?.expires_on) }),
   Invoices: (r, d) => ({ learner: name(d.Learners, r.learner_id)?.full_name, reference: r.invoice_number, date: date(r.issued_on),
@@ -45,7 +46,7 @@ const map = {
     date: schoolDate(r.paid_at, tz), status: readable(r.status) }),
   Expenses: (r, d) => ({ category: readable(r.category), vehicle: name(d.Vehicles, r.vehicle_id)?.name,
     date: date(r.expense_date), description: r.description, amount: r.amount, status: readable(r.status) }),
-  Payroll: (r, d) => ({ instructor: name(d.Instructors, r.instructor_id)?.full_name, month: date(r.period_start)?.slice(0, 7),
+  Payroll: (r, d) => ({ instructor: name(d.InstructorProfiles, r.instructor_id)?.full_name, month: date(r.period_start)?.slice(0, 7),
     from: date(r.period_start), to: date(r.period_end), hours: r.teaching_minutes == null ? null : Number((Number(r.teaching_minutes) / 60).toFixed(2)),
     rate: r.hourly_rate, bonus: r.additional_payment, wages: r.amount, status: readable(r.status) }),
   Feedback: (r, d, tz) => ({ learner: name(d.Learners, r.learner_id)?.full_name,
@@ -60,9 +61,9 @@ const map = {
 };
 
 export const ownerDependencies = {
-  Learners: ['Instructors', 'Enrollments'], Courses: ['Enrollments'], Enrollments: ['Learners'],
-  Licences: ['Learners'], RTO: ['Licences', 'Learners'], Vehicles: ['Instructors', 'VehicleDocuments'],
-  Invoices: ['Learners'], Payments: ['Learners', 'Invoices'], Expenses: ['Vehicles'], Payroll: ['Instructors'],
+  Learners: ['InstructorProfiles', 'Enrollments'], Courses: ['Enrollments'], Enrollments: ['Learners'],
+  Licences: ['Learners'], RTO: ['Licences', 'Learners'], Vehicles: ['InstructorProfiles', 'VehicleDocuments'],
+  Invoices: ['Learners'], Payments: ['Learners', 'Invoices'], Expenses: ['Vehicles'], Payroll: ['InstructorProfiles'],
   Feedback: ['Learners'], Users: ['Memberships', 'Roles'], Settings: ['Hours'],
 };
 
@@ -166,7 +167,9 @@ function OwnerChildRows({ section, records, timezone, onAction, open }) {
 export function OwnerDetail({ module, row, data, timezone, revision, actions, onAction, open }) {
   const [detail, setDetail] = useState(null);
   const [tab, setTab] = useState('Overview');
-  const resources = sections[module];
+  const detailId = module === 'Instructors' ? row.profile_id : row.id;
+  const resources = detailId ? sections[module] : undefined;
+  const historyTable = detailId ? historyTables[module] : undefined;
   const section = resources?.find(([resource]) => resource === tab);
   const isHistory = tab === 'History';
   const showCredits = module === 'Enrollments' && tab === 'Overview';
@@ -187,9 +190,9 @@ export function OwnerDetail({ module, row, data, timezone, revision, actions, on
 
   const current = detail?.tab === tab ? detail : null;
   return <>
-    {(resources || historyTables[module]) && <div className="tools" aria-label="Record views">
+    {(resources || historyTable) && <div className="tools" aria-label="Record views">
       {[['Overview', 'Overview'], ...(resources || []).map(([key, , title]) => [key, title]),
-        ...(historyTables[module] ? [['History', 'History']] : [])].map(([key, title]) =>
+        ...(historyTable ? [['History', 'History']] : [])].map(([key, title]) =>
         <button key={key} className={key === tab ? 'selected' : ''} aria-pressed={key === tab} onClick={() => setTab(key)}>{title}</button>)}
     </div>}
     {tab === 'Overview' && <dl>{Object.entries(fields).map(([key, value]) => (
@@ -200,10 +203,10 @@ export function OwnerDetail({ module, row, data, timezone, revision, actions, on
     {current?.result && showCredits && <Stats values={{ Granted: current.result.granted_credits, Consumed: current.result.consumed_credits,
       Reserved: current.result.reserved_credits, Available: current.result.available_credits }} />}
     {section && current?.result && <OwnerChildRows key={section[0]} section={section} timezone={timezone}
-      records={current.result[section[0]].filter((item) => item[section[1]] === row.id)} onAction={onAction} open={open} />}
+      records={current.result[section[0]].filter((item) => item[section[1]] === detailId)} onAction={onAction} open={open} />}
     {isHistory && current?.result && <OwnerChildRows section={['Audits', 'entity_id', 'History', ['operation', 'created_at']]}
       timezone={timezone} records={current.result.Audits.filter((item) =>
-        item.entity_type === historyTables[module] && item.entity_id === row.id)} />}
+        item.entity_type === historyTable && item.entity_id === detailId)} />}
     {module === 'Settings' && tab === 'Overview' && <section>
       <h3>Operating hours</h3>
       {(data.Hours || []).map((item) => <p key={item.id}>
@@ -240,7 +243,7 @@ export function OwnerDashboard({ overview, data, go }) {
   return <>
     <Stats values={{
       'Active learners': data.Learners ? data.Learners.filter((row) => row.status === 'active').length : '—',
-      'Available vehicles': data.Vehicles ? data.Vehicles.filter((row) => row.status === 'available').length : '—',
+      'Available vehicles': data.Vehicles ? data.Vehicles.filter((row) => row.recorded_status === 'available').length : '—',
       'Outstanding invoices': data.Invoices ? money(data.Invoices.filter((row) => row.status === 'issued')
         .reduce((total, row) => total + Number(row.outstanding_amount), 0)) : '—',
     }} />
