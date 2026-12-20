@@ -131,7 +131,7 @@ export function SignupPage() {
           className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6"
         >
           <Link
-            to={ROUTES.LOGIN}
+            to={ROUTES.HOME}
             className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-foreground no-underline"
           >
             <Icon icon={car} width={22} className="text-primary" />

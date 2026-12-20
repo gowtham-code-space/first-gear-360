@@ -79,7 +79,9 @@ export async function resolveGoogleAccount(db, profile, intent) {
     userId = await registerAccount(db, email, name, 'owner');
   }
   const user = userId && await getUser(db, userId);
-  if (!user || !allowsPortal(user.roles, intent.portal)) throw ApiError.forbidden('Account is unavailable for this login option');
+  if (!user || (intent.portal && !allowsPortal(user.roles, intent.portal))) {
+    throw ApiError.forbidden('Account is unavailable for this login option');
+  }
 
   if (!identity) {
     if (account && !authoritativeEmail) {
@@ -92,7 +94,7 @@ export async function resolveGoogleAccount(db, profile, intent) {
     }
     await model.linkGoogleIdentity(db, userId, profile.id);
   }
-  if (intent.portal === 'learner' && !identity) {
+  if (user.roles.includes('learner') && !identity) {
     await ensureLearnerProfile(db, userId, name, user.email);
   }
   await model.updateLogin(db, userId, identity ? null : name);

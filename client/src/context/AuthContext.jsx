@@ -79,9 +79,11 @@ export function AuthProvider({ children }) {
     }
   }, [refreshAuth, clearSession]);
 
-  const loginWithGoogle = useCallback((portal = 'learner', mode = 'signin') => {
+  const loginWithGoogle = useCallback((portal, mode = 'signin') => {
     const url = new URL(GOOGLE_OAUTH_URL, window.location.origin);
-    url.search = new URLSearchParams({ portal, mode }).toString();
+    const params = new URLSearchParams({ mode });
+    if (portal) params.set('portal', portal);
+    url.search = params.toString();
     window.location.assign(url.toString());
   }, []);
 

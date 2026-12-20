@@ -1,91 +1,31 @@
 import { useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
-import car from '@iconify-icons/lucide/car';
-import layoutDashboard from '@iconify-icons/lucide/layout-dashboard';
-import bookOpen from '@iconify-icons/lucide/book-open';
-import users from '@iconify-icons/lucide/users';
-import calendar from '@iconify-icons/lucide/calendar-days';
-import progress from '@iconify-icons/lucide/chart-no-axes-combined';
-import card from '@iconify-icons/lucide/id-card';
-import arrow from '@iconify-icons/lucide/arrow-right';
 import alertCircle from '@iconify-icons/lucide/circle-alert';
+import arrow from '@iconify-icons/lucide/arrow-right';
+import calendar from '@iconify-icons/lucide/calendar-days';
+import car from '@iconify-icons/lucide/car';
+import card from '@iconify-icons/lucide/id-card';
+import shieldCheck from '@iconify-icons/lucide/shield-check';
 import { getRoleHomePath } from '../constants/roles.js';
 import { ROUTES } from '../constants/routes.js';
 import { useAuth } from '../hooks/useAuth.js';
 
-const PORTAL_GROUPS = [
+const HIGHLIGHTS = [
   {
-    id: 'owner',
-    backendPortal: 'owner',
-    label: 'Owner',
-    icon: layoutDashboard,
-    heading: 'Driving school portal',
-    items: [
-      {
-        icon: calendar,
-        title: 'Plan operations',
-        text: 'Oversee enquiries, trials, lessons and instructor schedules.',
-      },
-      {
-        icon: progress,
-        title: 'Track revenue',
-        text: 'Monitor invoices, GST billing, payments and payroll.',
-      },
-      {
-        icon: card,
-        title: 'Manage compliance',
-        text: 'Keep vehicle servicing, insurance and RTO batches on track.',
-      },
-    ],
+    icon: shieldCheck,
+    title: 'Automatic role routing',
+    text: 'Sign in with your school email. Your workspace opens based on your assigned role.',
   },
   {
-    id: 'learners',
-    backendPortal: 'learner',
-    label: 'Learners',
-    icon: bookOpen,
-    heading: 'Driving school portal',
-    items: [
-      {
-        icon: calendar,
-        title: 'Plan lessons',
-        text: 'Book a time, choose an instructor and check your pickup location.',
-      },
-      {
-        icon: progress,
-        title: 'Track progress',
-        text: 'Review feedback and see which skills to practise next.',
-      },
-      {
-        icon: card,
-        title: 'Prepare for your licence',
-        text: 'Practise road signs and check your RTO test date.',
-      },
-    ],
+    icon: calendar,
+    title: 'Daily operations & lessons',
+    text: 'Access schedules, progress assessments, fleet status, or RTO pipelines in one place.',
   },
   {
-    id: 'others',
-    backendPortal: 'other',
-    label: 'Others',
-    icon: users,
-    heading: 'Staff portal',
-    items: [
-      {
-        icon: calendar,
-        title: 'Role-scoped workspace',
-        text: 'Access modules tailored for instructors, receptionists, mechanics or accountants.',
-      },
-      {
-        icon: progress,
-        title: 'Daily updates',
-        text: 'Log lesson attendance, vehicle servicing or fee collections.',
-      },
-      {
-        icon: card,
-        title: 'Stay coordinated',
-        text: 'Keep learners, vehicles and RTO schedules aligned.',
-      },
-    ],
+    icon: card,
+    title: 'Email or Google sign-in',
+    text: 'Use your registered password or continue with Google using your school account.',
   },
 ];
 
@@ -95,8 +35,6 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const helpDialogRef = useRef(null);
 
-  const [portalGroup, setPortalGroup] = useState(() =>
-    PORTAL_GROUPS.find((group) => group.backendPortal === params.get('portal'))?.id || 'learners');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -105,9 +43,6 @@ export function LoginPage() {
   if (isAuthenticated) {
     return <Navigate to={getRoleHomePath(user)} replace />;
   }
-
-  const activeGroup =
-    PORTAL_GROUPS.find((group) => group.id === portalGroup) || PORTAL_GROUPS[1];
 
   async function handlePasswordSignIn(event) {
     event.preventDefault();
@@ -137,7 +72,7 @@ export function LoginPage() {
 
   function handleGoogleSignIn() {
     setError('');
-    loginWithGoogle(activeGroup.backendPortal, 'signin');
+    loginWithGoogle(undefined, 'signin');
   }
 
   const oauthFailed = params.has('error');
@@ -150,7 +85,7 @@ export function LoginPage() {
           className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6"
         >
           <Link
-            to={ROUTES.LOGIN}
+            to={ROUTES.HOME}
             className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-foreground no-underline"
           >
             <Icon icon={car} width={22} className="text-primary" />
@@ -188,11 +123,11 @@ export function LoginPage() {
               id="portal-heading"
               className="m-0 text-xl font-semibold tracking-tight text-primary"
             >
-              {activeGroup.heading}
+              Driving school portal
             </h2>
 
             <div className="mt-5 space-y-5">
-              {activeGroup.items.map((item) => (
+              {HIGHLIGHTS.map((item) => (
                 <div key={item.title} className="flex items-start gap-3.5">
                   <Icon
                     icon={item.icon}
@@ -232,37 +167,8 @@ export function LoginPage() {
             </div>
 
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Enter your school credentials or sign in with your registered Google account.
+              Enter your email and password or continue with Google. Your account opens the workspace assigned to your email.
             </p>
-
-            <div
-              role="radiogroup"
-              aria-label="Account type"
-              className="mt-4 grid grid-cols-3 gap-2"
-            >
-              {PORTAL_GROUPS.map((group) => {
-                const selected = portalGroup === group.id;
-                return (
-                  <button
-                    key={group.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setPortalGroup(group.id)}
-                    className={`${selected ? 'selected' : ''} gap-1.5 px-2.5 py-2 text-sm`}
-                  >
-                    <Icon icon={group.icon} width={16} />
-                    <span>{group.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {portalGroup === 'others' ? (
-              <p className="mt-2.5 mb-0 text-xs text-muted-foreground">
-                Staff roles (Instructor, Receptionist, Accountant, Mechanic) sign in here and open their assigned workspace automatically.
-              </p>
-            ) : null}
 
             {(error || oauthFailed) ? (
               <div
@@ -272,7 +178,7 @@ export function LoginPage() {
                 <Icon icon={alertCircle} width={17} className="mt-0.5 shrink-0" />
                 <span>
                   {error ||
-                    'Google sign-in failed. Choose the matching account type or complete Sign up first.'}
+                    'Google sign-in failed. Confirm your account is registered or complete Sign up first.'}
                 </span>
               </div>
             ) : null}
@@ -337,7 +243,7 @@ export function LoginPage() {
               onClick={handleGoogleSignIn}
               className="min-h-[44px] w-full font-medium text-foreground"
             >
-              <span>Continue with Google ({activeGroup.label})</span>
+              <span>Continue with Google</span>
               <Icon icon={arrow} width={16} />
             </button>
 
@@ -357,9 +263,9 @@ export function LoginPage() {
       <footer className="border-t border-border bg-surface px-6 py-4 text-sm text-muted-foreground">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <span>FirstGear Driving School</span>
-          <a href="#about" className="text-primary no-underline hover:underline">
-            About the portal
-          </a>
+          <Link to={ROUTES.HOME} className="text-primary no-underline hover:underline">
+            Overview
+          </Link>
         </div>
       </footer>
 
@@ -372,11 +278,9 @@ export function LoginPage() {
           Sign-in help
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Sign in with your email and password, or choose{' '}
-          <strong className="text-foreground">Owner</strong>,{' '}
-          <strong className="text-foreground">Learners</strong>, or{' '}
-          <strong className="text-foreground">Others</strong> and select{' '}
-          <strong className="text-foreground">Continue with Google</strong>.
+          Enter your email and password or select{' '}
+          <strong className="text-foreground">Continue with Google</strong>. The server checks your
+          school email and redirects you to your assigned role workspace.
         </p>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           New Owner and Learner accounts should register on the{' '}

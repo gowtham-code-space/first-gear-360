@@ -97,7 +97,9 @@ export function missedLearnerSlots(d) {
       !['Cancelled', 'Late Cancelled'].includes(x.status) &&
       (x.status === 'No Show' || (x.attendance === 'Absent' && !active(x))),
   ).sort(
-    (a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time),
+    (a, b) =>
+      String(b.date || '').localeCompare(String(a.date || '')) ||
+      String(b.time || '').localeCompare(String(a.time || '')),
   );
 }
 export function instructorBreakdownRecords(d) {
@@ -120,7 +122,9 @@ export function instructorBreakdownRecords(d) {
       };
     })
     .sort(
-      (a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time),
+      (a, b) =>
+        String(b.date || '').localeCompare(String(a.date || '')) ||
+        String(b.time || '').localeCompare(String(a.time || '')),
     );
 }
 export function currentMinutesIST(now = new Date()) {

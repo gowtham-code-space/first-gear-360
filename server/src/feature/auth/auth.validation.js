@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 export const loginIntentSchema = z.strictObject({
-  portal: z.enum(['learner', 'owner', 'other']),
-  mode: z.enum(['signin', 'signup']),
-}).refine(({ portal, mode }) => portal !== 'other' || mode === 'signin', {
-  message: 'Other accounts use sign-in only',
-  path: ['mode'],
+  portal: z.enum(['learner', 'owner', 'other']).optional(),
+  mode: z.enum(['signin', 'signup']).default('signin'),
+}).refine(({ portal, mode }) => mode === 'signin' || portal === 'learner' || portal === 'owner', {
+  message: 'Signup is only available for owner and learner accounts',
+  path: ['portal'],
 });
 
 export const signupSchema = z.strictObject({

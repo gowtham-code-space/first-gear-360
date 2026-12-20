@@ -182,7 +182,7 @@ export function Insights({ d, role, show, go, permit, reports }) {
           ) + '%'
         : '—';
   const today = d.Lessons.filter((x) => x.date === day() && active(x)).sort(
-    (a, b) => a.time.localeCompare(b.time),
+    (a, b) => String(a.time || '').localeCompare(String(b.time || '')),
   );
   const [missedExpanded, setMissedExpanded] = useState(false);
   const [breakdownExpanded, setBreakdownExpanded] = useState(false);

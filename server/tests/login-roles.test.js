@@ -22,6 +22,8 @@ test('only the matching portal accepts each role and Other never offers signup',
   assert.equal(allowsPortal(['learner'], 'other'), false);
   assert.equal(allowsPortal(['unknown'], 'other'), false);
   assert.equal(loginIntentSchema.safeParse({ portal: 'other', mode: 'signup' }).success, false);
+  assert.equal(loginIntentSchema.safeParse({ mode: 'signin' }).success, true);
+  assert.equal(loginIntentSchema.safeParse({}).success, true);
 });
 
 test('password hashing verifies matching passwords and rejects mismatches', async () => {

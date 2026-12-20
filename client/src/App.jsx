@@ -6,6 +6,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { useAuth } from './hooks/useAuth.js';
 import { fields } from './model.js';
 import { AuthCallbackPage } from './pages/AuthCallbackPage.jsx';
+import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { SignupPage } from './pages/SignupPage.jsx';
 import { UnauthorizedPage } from './pages/UnauthorizedPage.jsx';
@@ -48,6 +49,7 @@ export function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path={ROUTES.HOME} element={<LandingPage />} />
           <Route element={<PublicRoute />}>
             <Route path={ROUTES.LOGIN} element={<LoginPage />} />
             <Route path={ROUTES.SIGNUP} element={<SignupPage />} />
@@ -56,7 +58,7 @@ export function App() {
           <Route path={ROUTES.UNAUTHORIZED} element={<UnauthorizedPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/:roleSlug/:module?" element={<RoleWorkspace />} />
-            <Route path="/:module?" element={<RoleRedirect />} />
+            <Route path="/:module" element={<RoleRedirect />} />
           </Route>
         </Routes>
       </BrowserRouter>
