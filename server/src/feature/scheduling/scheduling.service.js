@@ -232,7 +232,7 @@ export async function lessonReschedule(db, actor, body, lessonId) {
 }
 
 export async function lessonStatus(db, actor, body, lessonId) {
-  await lockSchool(db);
+  await lockSchool(db, actor.tenantId);
   const lesson = await requireRow(db, 'lessons', lessonId, true);
   let cancellationSource = body.source ?? 'school';
   if (!actor.permissions.has('calendar.manage') && body.action === 'cancel') {
@@ -277,6 +277,7 @@ export async function lessonStatus(db, actor, body, lessonId) {
   }
   if (consume && lesson.counts_toward_credits) {
     await insert(db, 'lesson_credit_entries', {
+      ...(actor.tenantId ? { tenant_id: actor.tenantId } : {}),
       enrollment_id: lesson.enrollment_id, lesson_id: lessonId, entry_type: 'consume',
       credit_delta: -1, idempotency_key: `consume:${lessonId}`, created_by: actor.userId,
     });

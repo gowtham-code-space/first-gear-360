@@ -136,16 +136,16 @@ export function vehicleUsage(d, vehicle, now = new Date()) {
   const today = now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' });
   const nowMins = currentMinutesIST(now);
   const currentLesson = d.Lessons.find((x) => {
-    if (x.vehicle !== vehicle.name || x.date !== today || !active(x))
+    if ((x.vehicleId ? x.vehicleId !== vehicle.id : x.vehicle !== vehicle.name) || x.date !== today || !active(x))
       return false;
     if (x.status === 'In Progress') return true;
     const start = minutes(x.time);
-    const duration = Number(course(d, x).minutes) || 45;
+    const duration = x.end ? minutes(x.end) - start : Number(course(d, x).minutes) || 45;
     return start <= nowMins && nowMins < start + duration;
   });
   if (currentLesson) {
     const start = minutes(currentLesson.time);
-    const duration = Number(course(d, currentLesson).minutes) || 45;
+    const duration = currentLesson.end ? minutes(currentLesson.end) - start : Number(course(d, currentLesson).minutes) || 45;
     return {
       currentStatus: 'In Use',
       assignedInstructor: currentLesson.instructor || '—',
@@ -211,7 +211,7 @@ export function buildBreadcrumbs({
   show,
   closeModal,
 }) {
-  const hasModal = Boolean(modal && !modal.profile && permit(modal.k));
+  const hasModal = Boolean(modal && (modal.profile || permit(modal.k)));
   const items = [
     {
       label: 'Dashboard',
@@ -226,6 +226,7 @@ export function buildBreadcrumbs({
     });
   }
   if (!hasModal) return items;
+  if (modal.profile) return [...items, { label: 'Profile' }];
 
   if (modal.k !== module) {
     items.push({

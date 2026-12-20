@@ -116,6 +116,13 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
                 rows.filter((x) => x.date === date).map((x) => x[group]),
               ),
             ];
+  const assignedDate = role === 'Instructor' && k === 'Lessons'
+    ? rows.reduce((best, x) => {
+        if (!best) return x.date;
+        if (best < today) return x.date > best ? x.date : best;
+        return x.date >= today && x.date < best ? x.date : best;
+      }, '')
+    : '';
   const offset = page * 12 >= rows.length ? 0 : page * 12;
   const visibleBuckets = preparedRows && !buckets.length ? ['—'] : buckets;
   return (
@@ -161,41 +168,22 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
                 f === 'learningType'
                   ? 'All Learning Types'
                   : 'All · ' + label(f);
-              if (role === 'Learner' || instructorProgress) {
-                return (
-                  <SearchableSelect
-                    key={f}
-                    ariaLabel={fieldLabel}
-                    value={filters[f] || ''}
-                    searchableThreshold={instructorProgress ? 0 : 10}
-                    className={filters[f] ? 'selected' : ''}
-                    onChange={(nextValue) => {
-                      set({ ...filters, [f]: nextValue });
-                      p(0);
-                    }}
-                    options={[
-                      { value: '', label: allLabel },
-                      ...opts.map((v) => ({ value: v, label: v })),
-                    ]}
-                  />
-                );
-              }
               return (
-                <select
-                  aria-label={fieldLabel}
-                  value={filters[f] || ''}
-                  className={filters[f] ? 'selected' : ''}
+                <SearchableSelect
                   key={f}
-                  onChange={(e) => {
-                    set({ ...filters, [f]: e.target.value });
+                  ariaLabel={fieldLabel}
+                  value={filters[f] || ''}
+                  searchableThreshold={instructorProgress ? 0 : undefined}
+                  className={filters[f] ? 'selected' : ''}
+                  onChange={(nextValue) => {
+                    set({ ...filters, [f]: nextValue });
                     p(0);
                   }}
-                >
-                  <option value="">{allLabel}</option>
-                  {opts.map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: allLabel },
+                    ...opts.map((v) => ({ value: v, label: v })),
+                  ]}
+                />
               );
             })}
           {(query ||
@@ -246,6 +234,11 @@ export function Records({ d, k, show, edit, can, role, preparedRows, calendarTod
                   →
                 </button>
                 <button onClick={() => move(today)}>Today</button>
+                {assignedDate && assignedDate !== today && assignedDate !== date && (
+                  <button onClick={() => move(assignedDate)}>
+                    {assignedDate < today ? 'Last lesson' : 'Next lesson'}
+                  </button>
+                )}
               </div>
             )
           )}

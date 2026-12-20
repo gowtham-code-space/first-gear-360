@@ -2,6 +2,7 @@ import { day, fields, find, money, active } from './model';
 import { label } from './Editor';
 import { bill, clock, minutes, course, validity, hours } from './operations';
 export function expand(d, k, x) {
+  if (d.raw && d.raw.school) return x;
   if (k === 'Invoices' && x.dbId) return x;
   if (k === 'Invoices') return { ...x, ...bill(d, x) };
   if (k === 'Payments')
@@ -32,6 +33,7 @@ export function expand(d, k, x) {
         (y) => y.course === x.name && y.status === 'Active',
       ).length,
     };
+  if (k === 'Lessons' && d.profile && x.end) return x;
   if (k === 'Lessons')
     return {
       ...x,

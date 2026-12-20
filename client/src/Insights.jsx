@@ -267,7 +267,7 @@ export function Insights({ d, role, show, go, permit, reports }) {
         ) : role === 'Instructor' ? (
           <Stats
             values={{
-              'Teaching hours': hours(d, 'Meera Joshi'),
+              'Teaching hours': d.teachingHours,
               'Lessons today': today.length,
             }}
           />

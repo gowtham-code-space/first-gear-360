@@ -107,22 +107,34 @@ dt {
 }
 
 .breadcrumbs button {
-  min-height: auto;
+  min-height: 40px;
   border: 0;
   background: transparent;
-  padding: 0;
-  color: var(--text);
+  padding: 0 4px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   font: inherit;
   cursor: pointer;
 }
 
 .breadcrumbs button:hover:not(:disabled) {
-  color: var(--accent);
-  text-decoration: underline;
+  background: var(--color-surface-raised);
+}
+
+.dialog-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.breadcrumbs li {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .breadcrumbs .current {
-  color: var(--text);
+  color: var(--color-foreground);
   font-weight: 500;
 }
 
@@ -502,14 +514,18 @@ article .scroll th {
 }
 .record-tools .searchable { flex: 1 1 180px; min-width: 0; }
 .searchable button { justify-content: space-between; }
-.searchable input[type=search] { padding-left: 32px; margin: 0; }
-.searchable [role=option] {
+.workspace main > .searchable { max-width: 320px; }
+.form .searchable { margin-top: 4px; }
+.option-picker { width: min(440px, 94vw); max-height: 85dvh; }
+.option-picker [role=listbox] { max-height: min(44dvh, 360px); }
+.option-picker input[type=search] { padding-left: 32px; margin: 0; }
+.option-picker [role=option] {
   border: 0;
   text-align: left;
   overflow-wrap: anywhere;
   justify-content: start;
 }
-.searchable [role=option]:focus-visible { outline-offset: -2px; }
+.option-picker [role=option]:focus-visible { outline-offset: -2px; }
 .profile-name { font-size: 16px; }
 .profile-name + p { overflow-wrap: anywhere; color: var(--quiet); }
 .record-actions {

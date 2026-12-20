@@ -8,8 +8,10 @@ export function runCommand(actor, name, key, input, task) {
   }
   const hash = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   return transaction(async (db) => {
-    await db.$executeRaw(sql`INSERT INTO command_receipts (user_id, command_name, request_key, request_hash)
-      VALUES (${actor.userId}, ${name}, ${key}, ${hash})
+    const tenantColumn = actor.tenantId ? sql`tenant_id,` : sql``;
+    const tenantValue = actor.tenantId ? sql`${actor.tenantId},` : sql``;
+    await db.$executeRaw(sql`INSERT INTO command_receipts (${tenantColumn} user_id, command_name, request_key, request_hash)
+      VALUES (${tenantValue} ${actor.userId}, ${name}, ${key}, ${hash})
       ON DUPLICATE KEY UPDATE request_key = request_key`);
     const receipt = await one(db, sql`SELECT request_hash, response_json FROM command_receipts
       WHERE user_id = ${actor.userId} AND command_name = ${name}
